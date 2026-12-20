@@ -88,22 +88,22 @@ func _draw():
 				if wood: beam(-h+6,i*(h-7),h-6,-i*(h-7),edge,6)
 				for j in [-1,1]: draw_circle(Vector2(i,j)*(h-6),2,dark)
 func room():
-	box(0,0,1280,720,"303039")
-	for x in range(200,1280,110):
+	box(0,0,dims.x,720,"303039")
+	for x in range(200,int(dims.x),110):
 		for y in range(0,674,110):
 			box(x+1,y+1,108,108,"35353e" if (x+y)%220 else "383840")
 			box(x+3,y+1,106,2,"404049")
 			for dx in [6,102]: box(x+dx,y+6,3,3,"292932")
-	for x in [340,655,1030]:
+	for x in range(355,int(dims.x)-75,350):
 		glow(x,40,310,"9ea8bc")
 		glow(x,35,110,"e1ebff")
 		box(x-80,0,160,29,"191c22")
 		box(x-76,22,152,16,"abb3c3")
 		box(x-72,24,144,11,"ffffff")
 	for y in range(50,674,4):
-		box(200,y,1080,4,Color(0,0,0,0.28*y/674))
-	box(200,674,1080,46,"111216")
-	box(200,674,1080,4,"646674")
+		box(200,y,dims.x-200,4,Color(0,0,0,0.28*y/674))
+	box(200,674,dims.x-200,46,"111216")
+	box(200,674,dims.x-200,4,"646674")
 	box(0,0,200,720,"15161b")
 	box(196,0,4,720,"07080c")
 	draw_string(ThemeDB.fallback_font,Vector2(18,45),"PIPL  /  LAB",0,-1,26,Color.WHITE)

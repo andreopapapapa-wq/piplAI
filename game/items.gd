@@ -49,33 +49,80 @@ func _draw():
 	match id:
 		18,19,20:
 			var size=SIZES[id-18]
-			var w=size.x/2
-			var h=size.y/2
+			var w=floor(size.x/2)
+			var h=floor(size.y/2)
 			var y=0 if id==19 else -h
 			for x in [-w+4,w-13]:
-				rect(x,y,9,h-y,dark)
-				rect(x,y,5,h-y,wood)
+				rect(x,y,9,h-y,"362630")
+				rect(x+1,y,6,h-y-3,"945434")
+				rect(x+1,y+12,2,h-y-16,"c6824b")
+				rect(x-1,h-5,11,5,"343039")
 			if id==19:
-				rect(-w,-h,8,h,wood)
-				rect(-w,-h,55,18,wood)
-				rect(-w,-h,55,3,light)
-			rect(-w,y,size.x,10,wood)
-			rect(-w,y,size.x,3,light)
-		21:
-			rect(-46,-75,92,150,dark)
-			for x in [-43,2]:
-				rect(x,-72,41,143,wood)
-				rect(x+4,-66,32,128,"855031")
-			for x in [-8,4]: rect(x,-5,5,12,"ffc776")
-		22,23:
-			var w=86 if id==22 else 80
-			for x in [-w+6,w-16]: rect(x,16,10,17,dark)
-			rect(-w,-6,w*2,28,wood if id==22 else "33696a")
-			rect(-w,-20,w*2,18,"b6c7d7" if id==22 else "5aa6a4")
-			if id==22:
-				rect(-w,-33,45,13,"eeeeff")
+				rect(-w,-h,9,h,dark)
+				rect(-w+1,-h+2,5,h-2,wood)
+				rect(-w+2,-h,10,37,"472b26")
+				rect(-w+3,-h+2,8,33,"c17d47")
+				rect(-w+7,-h+4,3,28,light)
+				rect(-w+10,-h+5,6,26,"79393b")
+				rect(-w+11,-h+6,3,22,"d26752")
+			rect(-w,y,size.x,10,dark)
+			rect(-w+1,y+1,size.x-2,6,wood)
+			rect(-w+1,y+1,size.x-2,2,light)
+			if id==19:
+				rect(-w+9,-6,size.x-11,9,"873936")
+				rect(-w+11,-6,size.x-15,5,"db735a")
+				rect(-w+14,-6,size.x-22,2,"ffa475")
 			else:
-				for x in [-w,w-20]: rect(x,-42,20,60,"488884")
+				rect(-w+10,y+10,size.x-20,6,"673b2c")
+				for x in [-w+12,w-14]: rect(x,y+11,3,3,"efb976")
+		21:
+			rect(-46,-75,92,150,"30232a")
+			rect(-44,-72,88,137,"70412e")
+			for x in [-42,1]:
+				rect(x,-68,41,128,"c78950")
+				rect(x+2,-66,37,124,"9c613b")
+				for y in [-60,14]:
+					rect(x+5,y,31,40,"69412e")
+					rect(x+7,y+3,28,36,"ad6b3f")
+					rect(x+8,y+3,2,35,"ca8954")
+			for x in [-9,4]:
+				rect(x,-10,5,17,"583921")
+				rect(x,-10,3,15,"ffce79")
+			rect(-46,-75,92,4,light)
+			rect(-44,64,88,4,wood)
+		22:
+			for x in [-85,75]:
+				rect(x,7,10,26,dark)
+				rect(x+1,7,6,23,wood)
+			rect(-86,-33,9,47,wood)
+			rect(-84,-32,3,42,light)
+			rect(-77,-18,161,22,"959bb1")
+			rect(-77,-18,161,16,"e2dece")
+			rect(-73,-28,43,12,"f4f3ea")
+			rect(-69,-31,34,4,"ffffff")
+			rect(-28,-20,113,26,"326079")
+			rect(-26,-20,109,18,"539eb1")
+			rect(-25,-20,108,3,"8bd5da")
+			rect(-21,-20,7,24,"cfe5db")
+			rect(-86,5,172,10,dark)
+			rect(-86,5,172,5,wood)
+		23:
+			for x in [-72,60]: rect(x,29,12,13,dark)
+			rect(-80,-38,160,71,"183944")
+			for x in [-73,-24,25]:
+				rect(x,-42,47,44,"306262")
+				rect(x+2,-41,43,39,"478781")
+				rect(x+4,-41,39,3,"72b9a5")
+				for dx in [12,32]: rect(x+dx,-25,4,4,"285856")
+			for x in [-62,1]:
+				rect(x,-3,61,17,"32706d")
+				rect(x,0,61,10,"67b3a5")
+				rect(x,-2,61,3,"92d4be")
+			for x in [-80,62]:
+				rect(x,-13,18,40,"346560")
+				rect(x,-13,18,8,"67afa0")
+				rect(x+2,-13,14,2,"98d9bf")
+			rect(-78,19,156,9,"245151")
 		24:
 			draw_circle(Vector2.ZERO,23,Color.ORANGE)
 		25,29:

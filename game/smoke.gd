@@ -3,6 +3,15 @@ extends SceneTree
 func _initialize():
 	call_deferred("test")
 
+func tap(pos):
+	for pressed in [true,false]:
+		var e=InputEventMouseButton.new()
+		e.button_index=MOUSE_BUTTON_LEFT
+		e.position=pos
+		e.pressed=pressed
+		root.push_input(e,true)
+		await physics_frame
+		await physics_frame
 func test():
 	var lab = load("res://lab.tscn").instantiate()
 	root.add_child(lab)
@@ -11,15 +20,29 @@ func test():
 	await physics_frame
 	await physics_frame
 	var chest = lab.world.get_child(0).get_child(0)
-	lab.select(4)
-	lab.act(chest.position)
-	var ok = false
-	for part in chest.get_parent().get_children():
-		if part.get_meta("hp",100) == 60: ok = true
-	lab.cooldown = 0
-	lab.select(5)
-	lab.act(chest.position)
-	ok = ok and not chest.freeze and lab.traces.size() == 7
+	var ok=true
+	for id in [4,5]:
+		lab.select(id)
+		lab.act(Vector2(315,320))
+		await physics_frame
+		await physics_frame
+		ok=ok and lab.gun==null and lab.traces.is_empty() == (id==4)
+		lab.act(Vector2(315,320))
+		lab.act(chest.position)
+		lab.cooldown=0
+		lab.trigger=true
+		await physics_frame
+		await physics_frame
+		ok=ok and lab.cooldown>0 and lab.gun!=null
+		if id==4:
+			var injured=false
+			for part in chest.get_parent().get_children():
+				if part.get_meta("hp",100)==60: injured=true
+			ok=ok and injured
+		lab.drop()
+		lab.undo_spawn()
+		await physics_frame
+	ok=ok and lab.traces.size()==7
 	lab.select(2)
 	lab.act(Vector2(900,300))
 	await physics_frame
@@ -55,7 +78,12 @@ func test():
 		lab.cooldown=0
 		lab.select(i)
 		lab.act(Vector2(336,433))
+		await physics_frame
+		lab.equip(lab.world.get_child(-1))
+		lab.shoot(Vector2(800,433))
 		ok=ok and lab.cooldown>0
+		lab.select(7)
+		await physics_frame
 	lab.select(26)
 	lab.act(Vector2(650,300))
 	lab.act(Vector2(800,300))
@@ -78,5 +106,24 @@ func test():
 	ok=ok and shins.size()==2 and shins[0].distance_to(shins[1])<1.0
 	lab.explode(body.position)
 	ok=ok and not body.lock_rotation
+	for i in 60:
+		await physics_frame
+		for piece in body.get_parent().get_children():
+			if piece is RigidBody2D: ok=ok and piece.position.is_finite() and abs(piece.angular_velocity)<9
+	lab.select(7)
+	await physics_frame
+	await tap(Vector2(140,90))
+	await tap(Vector2(53,270))
+	ok=ok and lab.mode==4
+	await tap(Vector2(490,300))
+	await tap(Vector2(490,305))
+	ok=ok and is_instance_valid(lab.gun)
+	await tap(Vector2(850,505))
+	await tap(Vector2(lab.arena_width-90,55))
+	ok=ok and lab.cooldown>0
+	await tap(Vector2(lab.arena_width-90,125))
+	ok=ok and lab.gun==null
+	await tap(Vector2(lab.arena_width-90,695))
+	ok=ok and lab.world.get_child_count()==0
 	print("Smoke test: ",ok)
 	quit(0 if ok else 1)

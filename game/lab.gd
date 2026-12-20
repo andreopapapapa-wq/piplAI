@@ -1,7 +1,7 @@
 extends Node2D
 
 const TOOLS = ["Тянуть","Манекен","Ящик","Груз","Пистолет","Дробовик","Удалить","Сброс","Винтовка","Автомат","Импульс","Лазер","Лечение","Стазис","Полёт","Масса","Токсин","Очистка","Стол","Стул","Табурет","Шкаф","Кровать","Диван","Тыква","Мяч","Бочка","Доска","Бутылка","Колесо","Взрыв","Робот"]
-const PORT = Vector2(220,295)
+
 var mode = 0
 var world = Node2D.new()
 var held: RigidBody2D
@@ -25,6 +25,132 @@ var tabs = []
 var cards = []
 var slow = false
 
+const Gun=preload("res://gun.gd")
+const Segment=preload("res://segment.gd")
+var gun: RigidBody2D
+var aim=Vector2.ZERO
+var trigger=false
+var firing=false
+var fire_button
+var release_button
+var undo_button
+var arena_width=1280
+var walls=[]
+var mask=Polygon2D.new()
+var guide=Line2D.new()
+var recent=[]
+var fx_player=preload("res://feedback.gd").new()
+
+func layout():
+	var size=get_window().size
+	if size.y<=0: return
+	arena_width=roundi(720.0*size.x/size.y)
+	var logical=Vector2i(arena_width,720)
+	if get_window().content_scale_size!=logical:
+		get_window().content_scale_size=logical
+	get_child(0).dims=Vector2(logical)
+	get_child(0).queue_redraw()
+	walls[1].position.x=arena_width+12
+	for i in [2,3]:
+		walls[i].position.x=(arena_width+200)*0.5
+		walls[i].get_child(0).shape.size.x=arena_width-200
+	mask.polygon=PackedVector2Array([Vector2(200,0),Vector2(arena_width,0),Vector2(arena_width,674),Vector2(200,674)])
+	fire_button.position=Vector2(arena_width-182,24)
+	release_button.position=Vector2(arena_width-182,108)
+	undo_button.position=Vector2(arena_width-179,676)
+	for b in get_tree().get_nodes_in_group("mobile"):
+		if b.position.x>arena_width-25: b.position.x=arena_width-85
+
+func controls():
+	fire_button=button_at(Vector2.ZERO,Vector2(156,74),"ОГОНЬ",24)
+	var style=StyleBoxFlat.new()
+	style.bg_color=Color("bc492c")
+	style.set_corner_radius_all(7)
+	fire_button.add_theme_stylebox_override("normal",style)
+	fire_button.add_theme_stylebox_override("hover",style)
+	var pressed=style.duplicate()
+	pressed.bg_color=Color("e98339")
+	fire_button.add_theme_stylebox_override("pressed",pressed)
+	fire_button.button_down.connect(func():
+		trigger=true
+		firing=true)
+	fire_button.button_up.connect(func(): firing=false)
+	release_button=button_at(Vector2.ZERO,Vector2(156,54),"Бросить",18)
+	release_button.pressed.connect(drop)
+	undo_button=button_at(Vector2.ZERO,Vector2(169,42),"Убрать последний",16)
+	undo_button.pressed.connect(undo_spawn)
+	guide.width=1.5
+	guide.default_color=Color(1,0.67,0.3,0.65)
+	add_child(guide)
+	drop()
+
+func undo_spawn():
+	while recent.size():
+		var obj=recent.pop_back()
+		if not is_instance_valid(obj) or not obj.is_inside_tree(): continue
+		if obj==gun: drop()
+		held=null
+		world.remove_child(obj)
+		obj.queue_free()
+		info()
+		return
+
+func drop():
+	trigger=false
+	firing=false
+	if is_instance_valid(gun):
+		gun.freeze=false
+		gun.z_index=0
+		gun=null
+	held=null
+	guide.hide()
+	queue_redraw()
+	fire_button.hide()
+	release_button.hide()
+	info()
+
+func spawn_gun(p):
+	var q=PhysicsShapeQueryParameters2D.new()
+	q.shape=RectangleShape2D.new()
+	q.shape.size=Vector2(Gun.WIDTH[mode],34)
+	q.transform=Transform2D(0,p)
+	if get_tree().get_node_count_in_group("mobile")>=80 or get_world_2d().direct_space_state.intersect_shape(q,1):
+		status.text="Нет места или достигнут лимит"
+		return
+	var b=block(world,p,q.shape.size,2,"00000000")
+	b.set_meta("weapon",mode)
+	b.add_child(Gun.new(mode))
+	b.angular_damp=4
+	select(0)
+	status.text="Коснись оружия, чтобы поднять его"
+
+func equip(b):
+	drop()
+	gun=b
+	gun.freeze=true
+	gun.z_index=3
+	aim=b.position+Vector2.RIGHT*(300 if b.position.x<(arena_width+200)/2 else -300)
+	fire_button.show()
+	release_button.show()
+	guide.show()
+	aim_gun()
+	info()
+
+func aim_gun():
+	if not is_instance_valid(gun): return
+	var dir=gun.position.direction_to(aim)
+	if dir==Vector2.ZERO: dir=Vector2.RIGHT
+	gun.rotation=dir.angle()
+	gun.get_child(2).scale.y=-1 if dir.x<0 else 1
+	guide.points=PackedVector2Array([gun.position,aim])
+	queue_redraw()
+
+func _draw():
+	if not is_instance_valid(gun): return
+	draw_arc(aim,12,0,TAU,32,Color("ffd181"),2)
+	for d in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
+		draw_line(aim+6*d,aim+17*d,Color.WHITE,2)
+
 func button_at(pos,extent,title,font_size):
 	var btn=Button.new()
 	btn.position=pos
@@ -45,8 +171,11 @@ func menu():
 	var pause_btn=button_at(Vector2(100,166),Vector2(88,48),"Пауза",16)
 	pause_btn.process_mode=Node.PROCESS_MODE_ALWAYS
 	pause_btn.pressed.connect(func():
+		trigger=false
+		firing=false
 		down=false
 		held=null
+		pending=false
 		get_tree().paused = not get_tree().paused
 		pause_btn.text = "Пуск" if get_tree().paused else "Пауза")
 	for i in 6:
@@ -76,7 +205,7 @@ func open_page(index):
 		var b=cards[i]
 		var id=PAGES[page][i]
 		for child in b.get_children(): child.queue_free()
-		var icon=Art.new("icon",Vector2(id,0)) if id<8 else Item.new(id,true)
+		var icon=Gun.new(id,true) if id in WEAPONS else (Art.new("icon",Vector2(id,0)) if id<8 else Item.new(id,true))
 		icon.position=Vector2(44,32)
 		b.add_child(icon)
 		b.text="\n\n"+TOOLS[id]
@@ -112,6 +241,13 @@ func inject(b):
 		part.modulate=Color.WHITE if mode==17 else Color.WHITE.lerp(Color(Item.SERUM[mode-12]),0.42)
 	info()
 
+func extra_box(b,pos,size):
+	var shape=CollisionShape2D.new()
+	shape.shape=RectangleShape2D.new()
+	shape.shape.size=size
+	shape.position=pos
+	b.add_child(shape)
+
 func spawn_item(p):
 	var size=Item.SIZES[mode-18]
 	var q=PhysicsShapeQueryParameters2D.new()
@@ -122,6 +258,7 @@ func spawn_item(p):
 		status.text="Нет места или достигнут лимит"
 		return
 	var b=block(world,p,size,[8,4,3,19,11,14,1,1,10,2,0.5,4][mode-18],"00000000")
+	if mode in [18,19,20,21,22,23]: b.angular_damp=3.0
 	if mode==26: b.set_meta("barrel",true)
 	if mode in [18,19,20]:
 		var top=0 if mode==19 else -size.y/2
@@ -139,6 +276,19 @@ func spawn_item(p):
 			back.shape.size=Vector2(8,55)
 			back.position=Vector2(-27,-27)
 			b.add_child(back)
+			extra_box(b,Vector2(4,0),Vector2(51,11))
+	if mode==22:
+		b.get_child(0).shape.size=Vector2(172,35)
+		b.get_child(0).position.y=-2.5
+		extra_box(b,Vector2(-81,-26),Vector2(10,14))
+		extra_box(b,Vector2(-51,-25),Vector2(43,11))
+		for x in [-80,80]: extra_box(b,Vector2(x,24),Vector2(10,18))
+	if mode==23:
+		b.get_child(0).shape.size=Vector2(160,36)
+		b.get_child(0).position.y=15
+		for x in [-71,71]:
+			extra_box(b,Vector2(x,-8),Vector2(18,10))
+			extra_box(b,Vector2(x*0.93,37),Vector2(12,10))
 	if mode in [25,29]:
 		var circle=CircleShape2D.new()
 		circle.radius=size.x/2
@@ -158,6 +308,7 @@ func ignite(b):
 		b.modulate=Color(2,1.3,0.7)
 
 func explode(p):
+	fx_player.play(30)
 	if effects.get_child_count()>=6: effects.get_child(0).free()
 	var fx=Burst.new()
 	fx.position=p
@@ -171,8 +322,8 @@ func explode(p):
 			continue
 		wake(b)
 		var direction=(delta.normalized()+Vector2.UP*0.48).normalized()
-		b.apply_central_impulse(direction*strength*minf(1250*b.mass,3400))
-		b.apply_torque_impulse(randf_range(-12000,12000)*strength)
+		b.apply_central_impulse(direction*strength*minf(740*b.mass,2400))
+		if not b.has_meta("hp"): b.apply_torque_impulse(randf_range(-3800,3800)*strength)
 		damage(b,int(110*strength))
 
 func tick_fuses(dt):
@@ -192,33 +343,33 @@ func tick_fuses(dt):
 
 func surface(p,size,k):
 	var b = block(self,p,size,0,"00000000")
-	if k: b.add_child(Art.new(k,size))
+	walls.append(b)
 
 func _ready():
 	add_child(Art.new("room"))
 	get_child(0).z_index = -1
 	add_child(world)
+	add_child(fx_player)
 	for x in [188,1292]: surface(Vector2(x,340),Vector2(24,700),"")
 	for y in [-12,686]: surface(Vector2(740,y),Vector2(1080,24),"")
-	var mask=Polygon2D.new()
+
 	mask.polygon=PackedVector2Array([Vector2(200,0),Vector2(1280,0),Vector2(1280,674),Vector2(200,674)])
 	mask.clip_children=CanvasItem.CLIP_CHILDREN_ONLY
 	mask.z_index=2
 	add_child(mask)
 	mask.add_child(effects)
 	menu()
+	controls()
+	layout()
+	get_viewport().size_changed.connect(layout)
 	add_child(status)
 	status.z_index=5
 	status.position = Vector2(222,688)
 	status.add_theme_font_size_override("font_size",16)
 	reset_room()
 
-func _draw():
-	if mode in WEAPONS:
-		draw_circle(PORT,10,Color.ORANGE)
-		draw_circle(PORT,5,Color.BLACK)
-
 func select(i):
+	if is_instance_valid(gun): drop()
 	held = null
 	if i == 7:
 		reset_room()
@@ -231,10 +382,14 @@ func select(i):
 func info():
 	status.text = "PIPL LAB      /      %s      •      %d / 80 тел" % [TOOLS[mode],get_tree().get_node_count_in_group("mobile")]
 
+	if is_instance_valid(gun): status.text=TOOLS[gun.get_meta("weapon")]+"    •    Тяни оружие, коснись цели и нажми ОГОНЬ"
+	if mode in WEAPONS: status.text+="    •    Коснись свободного места"
 	if mode==30: status.text+="     •     Коснись поля для взрыва"
 	if mode in range(12,18): status.text += "     •     "+EFFECTS[mode-12]+"  /  Коснись манекена"
 
 func reset_room():
+	drop()
+	recent.clear()
 	for obj in world.get_children():
 		obj.free()
 	fuses.clear()
@@ -245,8 +400,8 @@ func reset_room():
 	hide_lines()
 	select(0)
 
-func block(root,p,size,weight,tint):
-	var b = RigidBody2D.new() if weight else StaticBody2D.new()
+func block(root,p,size,weight,tint,segment=false):
+	var b = Segment.new() if segment else (RigidBody2D.new() if weight else StaticBody2D.new())
 	root.add_child(b)
 	b.position = p
 	var shape = CollisionShape2D.new()
@@ -268,7 +423,7 @@ func block(root,p,size,weight,tint):
 
 const Figure=preload("res://figure.gd")
 func limb(root,p,size,part,side,parent=null,pivot=null,angle=0.0):
-	var b = block(root,p,size,size.x*size.y/1000.0,"53d8ca" if parent else "5096ed")
+	var b = block(root,p,size,size.x*size.y/1000.0,"53d8ca" if parent else "5096ed",true)
 	b.rotation=angle
 	b.get_child(1).hide()
 	b.add_child(Figure.new(part,side,mode==31))
@@ -282,8 +437,9 @@ func limb(root,p,size,part,side,parent=null,pivot=null,angle=0.0):
 		pin.position = pivot
 		pin.node_a = pin.get_path_to(parent)
 		pin.node_b = pin.get_path_to(b)
-		pin.angular_limit_lower = -0.015
-		pin.angular_limit_upper = 0.015
+		var angles={"skull":Vector2(-32,32),"thigh":Vector2(-84,38),"shin":Vector2(-8,105),"upper":Vector2(-122,68),"lower":Vector2(-110,5)}[part]
+		pin.angular_limit_lower=deg_to_rad(angles.x if side>0 else -angles.y)
+		pin.angular_limit_upper=deg_to_rad(angles.y if side>0 else -angles.x)
 		pin.angular_limit_enabled = false
 		b.set_meta("pin",pin)
 	return b
@@ -295,8 +451,6 @@ func wake(b):
 		for joint in b.get_parent().get_children():
 			if joint is RigidBody2D: joint.lock_rotation=false
 			if joint is PinJoint2D:
-				joint.angular_limit_lower=-1.1
-				joint.angular_limit_upper=1.1
 				joint.angular_limit_enabled=true
 	if b.freeze:
 		for part in b.get_parent().get_children():
@@ -305,7 +459,7 @@ func wake(b):
 func doll(p):
 	var root = Node2D.new()
 	world.add_child(root)
-	var face=1 if p.x<740 else -1
+	var face=1 if p.x<(arena_width+200)/2 else -1
 	var chest=limb(root,p,Vector2(32,70),"torso",face)
 	limb(root,p+Vector2(2*face,-56),Vector2(34,36),"skull",face,chest,p+Vector2(0,-36))
 	for side in [-1,1]:
@@ -327,7 +481,7 @@ func doll(p):
 			for b in root.get_children():
 				if b is RigidBody2D and a!=b: a.add_collision_exception_with(b)
 			a.lock_rotation=true
-			a.angular_damp=3.0
+			a.angular_damp=7.5
 			a.physics_material_override=PhysicsMaterial.new()
 			a.physics_material_override.friction=1.0
 
@@ -349,29 +503,35 @@ func damage(b,amount):
 		b.remove_meta("pin")
 
 func shoot(p):
-	if cooldown > 0: return
-	var wide = mode == 5
-	cooldown = {4:0.2,5:0.7,8:0.9,9:0.11,10:0.45,11:0.065}[mode]
+	aim=p
+	aim_gun()
+	if cooldown > 0 or not is_instance_valid(gun): return
+	var weapon=gun.get_meta("weapon")
+	var axis=Vector2.RIGHT.rotated(gun.rotation)
+	var origin=gun.position+axis*(Gun.WIDTH[weapon]/2.0+1)
+	var wide = weapon == 5
+	cooldown = {4:0.2,5:0.7,8:0.9,9:0.11,10:0.45,11:0.065}[weapon]
 	for i in range(7 if wide else 1):
-		var dir = PORT.direction_to(p).rotated((i-3)*0.052 if wide else 0.0)
-		var end = PORT+dir*1500
-		var hit = get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(PORT,end))
+		var dir = axis.rotated((i-3)*0.052 if wide else 0.0)
+		var end = origin+dir*maxi(2000,arena_width*2)
+		var hit = get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(gun.position,end,1,[gun.get_rid()]))
 		if hit:
 			end = hit.position
 			if hit.collider is RigidBody2D:
 				ignite(hit.collider)
 				wake(hit.collider)
-				hit.collider.apply_impulse(dir*{4:480,5:160,8:850,9:185,10:1400,11:0}[mode],end-hit.collider.position)
-				damage(hit.collider,{4:40,5:20,8:100,9:14,10:0,11:8}[mode])
+				hit.collider.apply_central_impulse(dir*{4:480,5:160,8:850,9:185,10:1400,11:0}[weapon])
+				damage(hit.collider,{4:40,5:20,8:100,9:14,10:0,11:8}[weapon])
 		if traces.size() <= i:
 			var line = Line2D.new()
 			line.width = 3
 			add_child(line)
 			traces.append(line)
-		traces[i].points = PackedVector2Array([PORT,end])
-		traces[i].default_color = Color("ff4868") if mode==11 else (Color.ORANGE if wide else Color.AQUA)
+		traces[i].points = PackedVector2Array([origin,end])
+		traces[i].default_color = Color("ff4868") if weapon==11 else (Color.ORANGE if wide else Color.AQUA)
 		traces[i].show()
-	get_tree().create_timer(0.08).timeout.connect(hide_lines)
+		if i==0: fx_player.shot(weapon,origin,end,axis,Color(Gun.ACCENT[weapon]))
+	get_tree().create_timer(0.05,false).timeout.connect(hide_lines)
 
 func hide_lines():
 	for line in traces: line.hide()
@@ -390,9 +550,23 @@ func _input(e):
 		cursor = e.position
 
 func act(p):
+	var before=world.get_child_count()
+	use_tool(p)
+	if world.get_child_count()>before:
+		recent=recent.filter(func(obj): return is_instance_valid(obj) and obj.is_inside_tree())
+		recent.append(world.get_child(-1))
+
+func use_tool(p):
+	if is_instance_valid(gun):
+		if gun.position.distance_to(p)<maxf(42,Gun.WIDTH[gun.get_meta("weapon")]*0.55):
+			if down: held=gun
+		else:
+			aim=p
+			aim_gun()
+		return
 	var space = get_world_2d().direct_space_state
 	if mode in WEAPONS:
-		shoot(p)
+		spawn_gun(p)
 	elif mode==30: explode(p)
 	elif mode>=18 and mode<30: spawn_item(p)
 	elif mode in [1,2,3,31]:
@@ -414,6 +588,12 @@ func act(p):
 		var q = PhysicsPointQueryParameters2D.new()
 		q.position = p
 		var hits = space.intersect_point(q,1)
+		if hits.is_empty() and mode==0:
+			for item in world.get_children():
+				if item.has_meta("weapon") and item.position.distance_to(p)<38:
+					equip(item)
+					if down: held=item
+					return
 		if hits.is_empty(): return
 		var b = hits[0].collider
 		if b is RigidBody2D:
@@ -424,6 +604,9 @@ func act(p):
 				var obj = b if b.get_parent() == world else b.get_parent()
 				world.remove_child(obj)
 				obj.queue_free()
+			elif b.has_meta("weapon"):
+				equip(b)
+				if down: held=b
 			elif down:
 				wake(b)
 				held = b
@@ -435,7 +618,15 @@ func _physics_process(dt):
 	if pending:
 		pending = false
 		act(cursor)
-	elif down and mode in [9,11] and cursor.x>200: shoot(cursor)
+	if is_instance_valid(gun):
+		if held==gun:
+			gun.position=cursor.clamp(Vector2(265,65),Vector2(arena_width-65,609))
+		elif down: aim=cursor
+		aim_gun()
+		if trigger or (firing and gun.get_meta("weapon") in [9,11]):
+			shoot(aim)
+			trigger=false
+		return
 	if is_instance_valid(held):
-		var diff = cursor.clamp(Vector2(223,25),Vector2(1240,640))-held.position
-		held.apply_central_force((diff*150-held.linear_velocity*18).limit_length(18000)*held.mass)
+		var diff = cursor.clamp(Vector2(223,25),Vector2(arena_width-40,640))-held.position
+		held.apply_central_force((diff*105-held.linear_velocity*20).limit_length(9000)*held.mass)

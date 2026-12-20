@@ -7,3 +7,15 @@
 Для сборки переключи платформу на Android в File → Build Settings, затем выбери Workshop → Build APK. Результат — Build/Workshop.apk с ARMv7 и ARM64. Для проверки открой APK как ZIP и проверь наличие lib/armeabi-v7a/libil2cpp.so и lib/arm64-v8a/libil2cpp.so.
 
 Пока нет сохранения, ограничения числа объектов и защиты от появления предметов внутри друг друга.
+
+## Оружие
+
+Выбери «Пистолет» или «Дробовик» и коснись цели. Огонь идёт от левого края. Пистолет наносит 40 единиц урона за попадание, дробовик выпускает семь дробин по 20. Предметы закрывают цель и получают импульс.
+
+## GitHub Actions
+
+Для ручной сборки нужен отдельный изолированный Linux runner с меткой unity-android, unzip и активированной Unity указанной версии с поддержкой Android. Для публичного проекта используй одноразовую виртуальную машину без личных данных, не запускай на ней непроверенный код или сборки из pull request.
+
+1. В Settings → Actions → Runners зарегистрируй Linux runner с дополнительной меткой unity-android.
+2. В Settings → Secrets and variables → Actions → Variables добавь UNITY_EDITOR с полным путём к исполняемому файлу Unity на runner.
+3. Владелец репозитория запускает Actions → Android APK → Run workflow на main. После проверки обеих архитектур скачай Workshop-Android из Artifacts.

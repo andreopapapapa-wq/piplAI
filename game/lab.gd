@@ -6,7 +6,9 @@ var mode = 0
 var world = Node2D.new()
 var held: RigidBody2D
 var cursor = Vector2.ZERO
-var pending = false
+var taps: Array[Vector2] = []
+var trace_left=0.0
+var simulation_time=0.0
 var down = false
 var cooldown = 0.0
 var traces = []
@@ -88,6 +90,7 @@ func undo_spawn():
 	while recent.size():
 		var obj=recent.pop_back()
 		if not is_instance_valid(obj) or not obj.is_inside_tree(): continue
+		fuses.erase(obj)
 		if obj==gun: drop()
 		held=null
 		world.remove_child(obj)
@@ -102,6 +105,7 @@ func drop():
 		gun.freeze=false
 		gun.z_index=0
 		gun=null
+		cooldown=0.0
 	held=null
 	guide.hide()
 	queue_redraw()
@@ -127,6 +131,7 @@ func spawn_gun(p):
 func equip(b):
 	drop()
 	gun=b
+	cooldown=maxf(0,b.get_meta("ready_at",0.0)-simulation_time)
 	gun.freeze=true
 	gun.z_index=3
 	aim=b.position+Vector2.RIGHT*(300 if b.position.x<(arena_width+200)/2 else -300)
@@ -175,7 +180,7 @@ func menu():
 		firing=false
 		down=false
 		held=null
-		pending=false
+		taps.clear()
 		get_tree().paused = not get_tree().paused
 		pause_btn.text = "Пуск" if get_tree().paused else "Пауза")
 	for i in 6:
@@ -320,6 +325,7 @@ func explode(p):
 		if b.has_meta("barrel") and strength>0.22:
 			ignite(b)
 			continue
+		if b==gun: drop()
 		wake(b)
 		var direction=(delta.normalized()+Vector2.UP*0.48).normalized()
 		b.apply_central_impulse(direction*strength*minf(740*b.mass,2400))
@@ -369,6 +375,8 @@ func _ready():
 	reset_room()
 
 func select(i):
+	taps.clear()
+	down=false
 	if is_instance_valid(gun): drop()
 	held = null
 	if i == 7:
@@ -394,9 +402,13 @@ func reset_room():
 		obj.free()
 	fuses.clear()
 	for fx in effects.get_children(): fx.free()
-	pending=false
+	taps.clear()
 	down=false
 	cooldown=0
+	trace_left=0
+	fx_player.life=0
+	fx_player.queue_redraw()
+	for voice in fx_player.voices: voice.stop()
 	hide_lines()
 	select(0)
 
@@ -452,7 +464,7 @@ func wake(b):
 			if joint is RigidBody2D: joint.lock_rotation=false
 			if joint is PinJoint2D:
 				joint.angular_limit_enabled=true
-	if b.freeze:
+	if b.freeze and b.has_meta("hp"):
 		for part in b.get_parent().get_children():
 			if part is RigidBody2D: part.freeze = false
 
@@ -511,6 +523,8 @@ func shoot(p):
 	var origin=gun.position+axis*(Gun.WIDTH[weapon]/2.0+1)
 	var wide = weapon == 5
 	cooldown = {4:0.2,5:0.7,8:0.9,9:0.11,10:0.45,11:0.065}[weapon]
+	gun.set_meta("ready_at",simulation_time+cooldown)
+	hide_lines()
 	for i in range(7 if wide else 1):
 		var dir = axis.rotated((i-3)*0.052 if wide else 0.0)
 		var end = origin+dir*maxi(2000,arena_width*2)
@@ -531,7 +545,7 @@ func shoot(p):
 		traces[i].default_color = Color("ff4868") if weapon==11 else (Color.ORANGE if wide else Color.AQUA)
 		traces[i].show()
 		if i==0: fx_player.shot(weapon,origin,end,axis,Color(Gun.ACCENT[weapon]))
-	get_tree().create_timer(0.05,false).timeout.connect(hide_lines)
+	trace_left=0.05
 
 func hide_lines():
 	for line in traces: line.hide()
@@ -539,11 +553,19 @@ func hide_lines():
 func _unhandled_input(e):
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed:
 		cursor = e.position
-		pending = cursor.x > 200 and cursor.y > 0 and cursor.y < 674
-		down = pending
+		down = cursor.x > 200 and cursor.x < arena_width and cursor.y > 0 and cursor.y < 674
+		if down: taps.append(cursor)
+
+func _notification(what):
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
+		down=false
+		trigger=false
+		firing=false
+		held=null
+		taps.clear()
 
 func _input(e):
-	if e is InputEventMouseButton and not e.pressed:
+	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT and not e.pressed:
 		down = false
 		held = null
 	if e is InputEventMouseMotion and down and mode in [0,9,11]:
@@ -602,6 +624,7 @@ func use_tool(p):
 				return
 			if mode == 6:
 				var obj = b if b.get_parent() == world else b.get_parent()
+				fuses.erase(obj)
 				world.remove_child(obj)
 				obj.queue_free()
 			elif b.has_meta("weapon"):
@@ -614,10 +637,13 @@ func use_tool(p):
 
 func _physics_process(dt):
 	tick_fuses(dt)
-	cooldown -= dt
-	if pending:
-		pending = false
-		act(cursor)
+	simulation_time+=dt
+	cooldown=maxf(0,cooldown-dt)
+	if trace_left>0:
+		trace_left-=dt
+		if trace_left<=0: hide_lines()
+	if not taps.is_empty():
+		act(taps.pop_front())
 	if is_instance_valid(gun):
 		if held==gun:
 			gun.position=cursor.clamp(Vector2(265,65),Vector2(arena_width-65,609))

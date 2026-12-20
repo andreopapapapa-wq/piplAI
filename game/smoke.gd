@@ -13,6 +13,7 @@ func tap(pos):
 		await physics_frame
 		await physics_frame
 func test():
+	root.size=Vector2i(1280,720)
 	var lab = load("res://lab.tscn").instantiate()
 	root.add_child(lab)
 	var empty_start=lab.world.get_child_count()==0
@@ -125,5 +126,42 @@ func test():
 	ok=ok and lab.gun==null
 	await tap(Vector2(lab.arena_width-90,695))
 	ok=ok and lab.world.get_child_count()==0
+	lab.select(2)
+	for x in [340,590]:
+		for pressed in [true,false]:
+			var event=InputEventMouseButton.new()
+			event.position=Vector2(x,200)
+			event.button_index=MOUSE_BUTTON_LEFT
+			event.pressed=pressed
+			root.push_input(event,true)
+	for i in 3: await physics_frame
+	ok=ok and lab.world.get_child_count()==2
+	lab.select(8)
+	lab.act(Vector2(400,350))
+	var rifle=lab.world.get_child(-1)
+	lab.equip(rifle)
+	lab.shoot(Vector2(950,350))
+	lab.drop()
+	lab.select(4)
+	lab.act(Vector2(540,350))
+	var pistol=lab.world.get_child(-1)
+	lab.equip(pistol)
+	ok=ok and pistol.get_meta("weapon")==4 and lab.cooldown==0
+	lab.equip(rifle)
+	ok=ok and lab.cooldown>0
+	lab.explode(rifle.position)
+	ok=ok and lab.gun==null and not rifle.freeze and not lab.fire_button.visible
+	lab.reset_room()
+	ok=ok and lab.fx_player.life==0 and not lab.traces[0].visible
+	lab.select(26)
+	lab.act(Vector2(480,380))
+	lab.ignite(lab.world.get_child(-1))
+	lab.undo_spawn()
+	ok=ok and lab.fuses.is_empty()
+	await tap(Vector2(143,187))
+	ok=ok and paused
+	await tap(Vector2(143,187))
+	ok=ok and not paused
+	print("Arena width: ",lab.arena_width)
 	print("Smoke test: ",ok)
 	quit(0 if ok else 1)

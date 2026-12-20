@@ -22,10 +22,13 @@ jobs:
           set -eo pipefail
           export HOME=/root
           keytool -genkeypair -keystore /tmp/lab-debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          # Each ephemeral signing key needs its own application ID.
+          sed -i "s|^package/unique_name=.*|package/unique_name=\"com.piplai.lab.preview${GITHUB_RUN_ID}r${GITHUB_RUN_ATTEMPT}\"|" export_presets.cfg
           godot --headless --import
           timeout 45 godot --headless --script smoke.gd | tee /tmp/test.log
           grep -q 'Smoke test: true' /tmp/test.log
           godot --headless --verbose --export-debug Android ../PiplLab.apk
+          unzip -tq ../PiplLab.apk
           unzip -Z1 ../PiplLab.apk > /tmp/entries
           for abi in armeabi-v7a arm64-v8a; do
             grep -Fx "lib/$abi/libgodot_android.so" /tmp/entries
@@ -35,3 +38,21 @@ jobs:
           name: PiplLab-Android
           path: PiplLab.apk
           if-no-files-found: error
+
+  verify:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: PiplLab-Android
+      - name: Verify installable package
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$tools" verify --verbose --print-certs PiplLab.apk
+          "${tools%/*}/aapt" dump badging PiplLab.apk > manifest.txt
+          grep -F "package: name='com.piplai.lab.preview${GITHUB_RUN_ID}r${GITHUB_RUN_ATTEMPT}'" manifest.txt
+          grep -E "^(sdkVersion|targetSdkVersion|native-code|launchable-activity)" manifest.txt
+          sha256sum PiplLab.apk

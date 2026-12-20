@@ -43,6 +43,9 @@ var guide=Line2D.new()
 var recent=[]
 var fx_player=preload("res://feedback.gd").new()
 
+var style_button
+var style_index=0
+const STYLES=["Обычный","Повязка","Маска","Золотой"]
 func layout():
 	var size=get_window().size
 	if size.y<=0: return
@@ -57,13 +60,20 @@ func layout():
 		walls[i].position.x=(arena_width+200)*0.5
 		walls[i].get_child(0).shape.size.x=arena_width-200
 	mask.polygon=PackedVector2Array([Vector2(200,0),Vector2(arena_width,0),Vector2(arena_width,674),Vector2(200,674)])
+	style_button.position=Vector2(arena_width-228,20)
 	fire_button.position=Vector2(arena_width-182,24)
+	grip_button.position=Vector2(arena_width-182,170)
 	release_button.position=Vector2(arena_width-182,108)
 	undo_button.position=Vector2(arena_width-179,676)
 	for b in get_tree().get_nodes_in_group("mobile"):
 		if b.position.x>arena_width-25: b.position.x=arena_width-85
 
 func controls():
+	style_button=button_at(Vector2.ZERO,Vector2(210,58),"Вид · "+STYLES[0],18)
+	style_button.hide()
+	style_button.pressed.connect(func():
+		style_index=(style_index+1)%STYLES.size()
+		style_button.text="Вид · "+STYLES[style_index])
 	fire_button=button_at(Vector2.ZERO,Vector2(156,74),"ОГОНЬ",24)
 	var style=StyleBoxFlat.new()
 	style.bg_color=Color("bc492c")
@@ -79,6 +89,8 @@ func controls():
 	fire_button.button_up.connect(func(): firing=false)
 	release_button=button_at(Vector2.ZERO,Vector2(156,54),"Бросить",18)
 	release_button.pressed.connect(drop)
+	grip_button=button_at(Vector2.ZERO,Vector2(156,54),"В руку",18)
+	grip_button.pressed.connect(toggle_grip)
 	undo_button=button_at(Vector2.ZERO,Vector2(169,42),"Убрать последний",16)
 	undo_button.pressed.connect(undo_spawn)
 	guide.width=1.5
@@ -91,7 +103,7 @@ func undo_spawn():
 		var obj=recent.pop_back()
 		if not is_instance_valid(obj) or not obj.is_inside_tree(): continue
 		fuses.erase(obj)
-		if obj==gun: drop()
+		if obj==gun or (not arm_pair.is_empty() and arm_pair[0].get_parent()==obj): drop()
 		held=null
 		world.remove_child(obj)
 		obj.queue_free()
@@ -99,6 +111,8 @@ func undo_spawn():
 		return
 
 func drop():
+	free_grip()
+	grip_button.hide()
 	trigger=false
 	firing=false
 	if is_instance_valid(gun):
@@ -128,6 +142,62 @@ func spawn_gun(p):
 	select(0)
 	status.text="Коснись оружия, чтобы поднять его"
 
+var grip_button
+var arm_pair=[]
+var grip_side=1.0
+
+func toggle_grip():
+	if not arm_pair.is_empty():
+		free_grip()
+		return
+	if not is_instance_valid(gun): return
+	var distance=INF
+	for piece in get_tree().get_nodes_in_group("articulated"):
+		if piece.get_child(2).part!="lower" or piece.z_index<0: continue
+		if not piece.lock_rotation or piece.freeze or not piece.has_meta("pin"): continue
+		if not piece.proximal.has_meta("pin"): continue
+		var d=piece.position.distance_to(gun.position)
+		if d<distance:
+			distance=d
+			arm_pair=[piece.proximal,piece]
+	if arm_pair.is_empty():
+		status.text="Сначала поставь манекен или робота на ноги"
+		return
+	grip_side=arm_pair[0].get_child(2).scale.x
+	for piece in arm_pair:
+		gun.add_collision_exception_with(piece)
+	aim=arm_pair[0].position+Vector2(300*grip_side,0)
+	grip_button.text="Отцепить"
+	aim_gun()
+	info()
+
+func free_grip():
+	for piece in arm_pair:
+		if not is_instance_valid(piece): continue
+		if is_instance_valid(gun): gun.remove_collision_exception_with(piece)
+		if piece.lock_rotation:
+			piece.rotation=0
+			piece.position=piece.proximal.to_global(piece.anchor_a)-piece.anchor_b
+	arm_pair.clear()
+	if grip_button: grip_button.text="В руку"
+
+func pose_grip():
+	var upper=arm_pair[0]
+	var wrist=arm_pair[1]
+	var shoulder=upper.proximal.to_global(upper.anchor_a)
+	var target=aim-shoulder
+	var pitch=clampf(atan2(target.y,maxf(target.x*grip_side,1)),-0.83,1.05)
+	for i in 2:
+		var piece=arm_pair[i]
+		piece.rotation=grip_side*(pitch-PI/2+(0.50 if i==0 else -0.24))
+		piece.position=piece.proximal.to_global(piece.anchor_a)-piece.anchor_b.rotated(piece.rotation)
+	var palm=wrist.to_global(Vector2(0,18))
+	var axis=palm.direction_to(aim)
+	if axis.x*grip_side<=0:
+		axis=Vector2(grip_side*cos(pitch),sin(pitch))
+		aim=palm+axis*180
+	gun.position=palm-Vector2(-10,10*grip_side).rotated(axis.angle())
+
 func equip(b):
 	drop()
 	gun=b
@@ -137,12 +207,19 @@ func equip(b):
 	aim=b.position+Vector2.RIGHT*(300 if b.position.x<(arena_width+200)/2 else -300)
 	fire_button.show()
 	release_button.show()
+	grip_button.show()
 	guide.show()
 	aim_gun()
 	info()
 
 func aim_gun():
 	if not is_instance_valid(gun): return
+	if not arm_pair.is_empty():
+		for piece in arm_pair:
+			if not is_instance_valid(piece) or not piece.lock_rotation or not piece.has_meta("pin"):
+				drop()
+				return
+		pose_grip()
 	var dir=gun.position.direction_to(aim)
 	if dir==Vector2.ZERO: dir=Vector2.RIGHT
 	gun.rotation=dir.angle()
@@ -369,13 +446,15 @@ func _ready():
 	controls()
 	layout()
 	get_viewport().size_changed.connect(layout)
-	add_child(status)
+	bar.add_child(status)
+	status.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	status.z_index=5
 	status.position = Vector2(222,688)
 	status.add_theme_font_size_override("font_size",16)
 	reset_room()
 
 func select(i):
+	if style_button: style_button.visible=i==1
 	taps.clear()
 	down=false
 	if is_instance_valid(gun): drop()
@@ -392,6 +471,7 @@ func info():
 	status.text = "PIPL LAB      /      %s      •      %d / 80 тел" % [TOOLS[mode],get_tree().get_node_count_in_group("mobile")]
 
 	if is_instance_valid(gun): status.text=TOOLS[gun.get_meta("weapon")]+"    •    Тяни оружие, коснись цели и нажми ОГОНЬ"
+	if not arm_pair.is_empty(): status.text="Укажи цель перед персонажем и нажми ОГОНЬ"
 	if mode in WEAPONS: status.text+="    •    Коснись свободного места"
 	if mode==30: status.text+="     •     Коснись поля для взрыва"
 	if mode in range(12,18): status.text += "     •     "+EFFECTS[mode-12]+"  /  Коснись манекена"
@@ -440,6 +520,9 @@ func limb(root,p,size,part,side,parent=null,pivot=null,angle=0.0):
 	b.rotation=angle
 	b.get_child(1).hide()
 	b.add_child(Figure.new(part,side,mode==31))
+	if mode!=31:
+		b.get_child(2).variant=style_index
+		if style_index==3: b.get_child(2).self_modulate=Color(1.35,1.08,0.12)
 	b.set_meta("hp",100)
 	b.contact_monitor = true
 	b.max_contacts_reported = 3
@@ -486,7 +569,7 @@ func doll(p):
 		var hand=limb(root,p+Vector2(0,29),Vector2(13,40),"lower",face,arm,p+Vector2(0,10),0.0)
 		for piece in [thigh,calf,arm,hand]:
 			piece.z_index=-1 if side<0 else 1
-			if side<0: piece.get_child(2).self_modulate=Color("abb2c4")
+			if side<0: piece.get_child(2).self_modulate*=Color("abb2c4")
 	for a in root.get_children():
 		if a is RigidBody2D:
 			for b in root.get_children():
@@ -549,7 +632,15 @@ func shoot(p):
 		traces[i].points = PackedVector2Array([origin,end])
 		traces[i].default_color = Color("ff4868") if weapon==11 else (Color("ffc47a") if weapon!=10 else Color.AQUA)
 		traces[i].show()
-		if i==0: fx_player.shot(weapon,origin,end,axis,Color(Gun.ACCENT[weapon]))
+		if i==0:
+			fx_player.shot(weapon,origin,end,axis,Color(Gun.ACCENT[weapon]))
+			if weapon in [4,5,8,9]:
+				var smoke=preload("res://smoke_fx.gd").new()
+				smoke.position=origin
+				smoke.eject=gun.position-origin
+				smoke.axis=axis
+				if effects.get_child_count()>=8: effects.get_child(0).free()
+				effects.add_child(smoke)
 	trace_left=0.05
 
 func hide_lines():
@@ -603,7 +694,7 @@ func use_tool(p):
 			return
 		var q = PhysicsShapeQueryParameters2D.new()
 		q.shape = RectangleShape2D.new()
-		q.shape.size = Vector2(94,206) if mode in [1,31] else Vector2(84,84)
+		q.shape.size = Vector2(94,203) if mode in [1,31] else Vector2(84,84)
 		q.transform = Transform2D(0,p+Vector2(0,21) if mode in [1,31] else p)
 		if space.intersect_shape(q,1):
 			status.text = "Здесь мало места"
@@ -652,7 +743,7 @@ func _physics_process(dt):
 	if not taps.is_empty():
 		act(taps.pop_front())
 	if is_instance_valid(gun):
-		if held==gun:
+		if held==gun and arm_pair.is_empty():
 			gun.position=cursor.clamp(Vector2(265,65),Vector2(arena_width-65,609))
 		elif down: aim=cursor
 		aim_gun()

@@ -184,5 +184,23 @@ func test():
 			peak=maxf(peak,absf(angle-clampf(angle,child.lower,child.upper)))
 	print("Max joint overshoot after correction (degrees): ",rad_to_deg(peak))
 	ok=ok and joints.size()==18 and peak<deg_to_rad(0.1)
+	lab.reset_room()
+	lab.select(1)
+	lab.style_button.pressed.emit()
+	lab.act(Vector2(440,546))
+	lab.select(4)
+	lab.act(Vector2(560,410))
+	await physics_frame
+	lab.equip(lab.world.get_child(-1))
+	lab.grip_button.pressed.emit()
+	lab.aim=Vector2(900,510)
+	for i in 10: await physics_frame
+	ok=ok and lab.arm_pair.size()==2
+	var palm=lab.arm_pair[1].to_global(Vector2(0,18))
+	ok=ok and palm.distance_to(lab.gun.to_global(Vector2(-10,10)))<2
+	lab.shoot(lab.aim)
+	ok=ok and lab.effects.get_child_count()>0
+	lab.drop()
+	ok=ok and lab.arm_pair.is_empty()
 	print("Smoke test: ",ok)
 	quit(0 if ok else 1)

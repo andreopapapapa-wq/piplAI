@@ -1,6 +1,7 @@
 extends Node2D
 
 var robot
+var variant=0
 var part
 const INK="343846"
 const JOINT="596171"
@@ -41,6 +42,7 @@ func pivot(x,y,r):
 func _draw():
 	if not robot:
 		human()
+		outfit()
 		return
 	match part:
 		"skull":
@@ -143,3 +145,22 @@ func syringe(tint):
 	tween.tween_interval(0.65)
 	tween.tween_property(needle,"modulate:a",0.0,0.2)
 	tween.tween_callback(needle.queue_free)
+
+func outfit():
+	if variant==1 and part=="skull":
+		rect(-16,1,32,8,"141627")
+		rect(-10,9,20,7,"090b19")
+	elif variant==2:
+		if part=="skull":
+			rect(-15,-15,29,25,"10121e")
+			rect(-10,9,20,7,"0d101c")
+			rect(4,-8,8,8,"cfced9")
+		if part=="lower": rect(-7,12,14,12,"191825")
+	elif variant==3:
+		if part=="skull":
+			rect(3,-9,10,10,"232126")
+			rect(5,-7,6,6,"e8dbab")
+		elif part=="torso":
+			rect(-12,-22,24,7,"322916")
+			rect(-12,10,24,5,"322916")
+		elif part in ["lower","shin"]: rect(-7,-22,14,4,"342a18")

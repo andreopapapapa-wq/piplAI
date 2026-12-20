@@ -6,11 +6,12 @@ func _initialize():
 func test():
 	var lab = load("res://lab.tscn").instantiate()
 	root.add_child(lab)
+	var empty_start=lab.world.get_child_count()==0
+	lab.doll(Vector2(500,320))
 	await physics_frame
 	await physics_frame
 	var chest = lab.world.get_child(0).get_child(0)
 	lab.select(4)
-	assert(chest.freeze)
 	lab.act(chest.position)
 	var ok = false
 	for part in chest.get_parent().get_children():
@@ -23,13 +24,14 @@ func test():
 	lab.act(Vector2(900,300))
 	await physics_frame
 	await physics_frame
-	ok = ok and get_node_count_in_group("mobile") == 17
+	ok = ok and get_node_count_in_group("mobile") == 11
 	lab.select(6)
 	lab.act(Vector2(900,300))
-	ok = ok and get_node_count_in_group("mobile") == 16
+	ok = ok and get_node_count_in_group("mobile") == 10
 	lab.select(7)
-	ok = ok and lab.mode == 0 and get_node_count_in_group("mobile") == 16
+	ok = ok and lab.mode == 0 and get_node_count_in_group("mobile") == 0 and empty_start
 	for i in 5: lab.open_page(i)
+	lab.doll(Vector2(500,320))
 	chest=lab.world.get_child(0).get_child(0)
 	var original=chest.mass
 	for i in [16,12,13,14,15,17]:
@@ -42,10 +44,11 @@ func test():
 			14: ok=ok and not chest.freeze and chest.gravity_scale==0
 			15: ok=ok and chest.mass==original*4
 			17: ok=ok and chest.mass==original and chest.gravity_scale==1
+	lab.select(7)
 	for i in range(18,30):
 		lab.select(i)
 		lab.act(Vector2(1000,220))
-		ok=ok and get_node_count_in_group("mobile")==17
+		ok=ok and get_node_count_in_group("mobile")==1
 		lab.select(7)
 		await physics_frame
 	for i in range(8,12):
@@ -53,5 +56,16 @@ func test():
 		lab.select(i)
 		lab.act(Vector2(336,433))
 		ok=ok and lab.cooldown>0
+	lab.select(26)
+	lab.act(Vector2(650,300))
+	lab.act(Vector2(800,300))
+	lab.select(2)
+	lab.act(Vector2(950,300))
+	lab.select(30)
+	lab.act(Vector2(510,300))
+	for i in 21: await physics_frame
+	ok=ok and get_node_count_in_group("mobile")==1 and lab.world.get_child(0).linear_velocity.x>0
+	lab.select(7)
+	ok=ok and lab.effects.get_child_count()==0 and lab.fuses.is_empty()
 	print("Smoke test: ",ok)
 	quit(0 if ok else 1)

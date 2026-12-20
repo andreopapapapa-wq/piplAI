@@ -1,6 +1,6 @@
 extends Node2D
 
-const TOOLS = ["Тянуть","Манекен","Ящик","Груз","Пистолет","Дробовик","Удалить","Сброс","Винтовка","Автомат","Импульс","Лазер","Лечение","Стазис","Полёт","Масса","Токсин","Очистка","Стол","Стул","Табурет","Шкаф","Кровать","Диван","Тыква","Мяч","Бочка","Доска","Бутылка","Колесо"]
+const TOOLS = ["Тянуть","Манекен","Ящик","Груз","Пистолет","Дробовик","Удалить","Сброс","Винтовка","Автомат","Импульс","Лазер","Лечение","Стазис","Полёт","Масса","Токсин","Очистка","Стол","Стул","Табурет","Шкаф","Кровать","Диван","Тыква","Мяч","Бочка","Доска","Бутылка","Колесо","Взрыв"]
 const PORT = Vector2(220,295)
 var mode = 0
 var world = Node2D.new()
@@ -17,7 +17,7 @@ const Art = preload("res://art.gd")
 
 const Item = preload("res://items.gd")
 const CATEGORIES = ["База","Оружие","Шприцы","Мебель","Вещи"]
-const PAGES = [[0,1,2,3,6,7],[4,5,8,9,10,11],[12,13,14,15,16,17],[18,19,20,21,22,23],[24,25,26,27,28,29]]
+const PAGES = [[0,1,2,3,30,7],[4,5,8,9,10,11],[12,13,14,15,16,17],[18,19,20,21,22,23],[24,25,26,27,28,29]]
 const EFFECTS = ["Лечит повреждения","Фиксирует позу","Нулевая тяжесть","Увеличивает вес","Наносит урон","Снимает эффекты"]
 const WEAPONS = [4,5,8,9,10,11]
 var page = 0
@@ -122,6 +122,7 @@ func spawn_item(p):
 		status.text="Нет места или достигнут лимит"
 		return
 	var b=block(world,p,size,[8,4,3,19,11,14,1,1,10,2,0.5,4][mode-18],"00000000")
+	if mode==26: b.set_meta("barrel",true)
 	if mode in [18,19,20]:
 		var top=0 if mode==19 else -size.y/2
 		b.get_child(0).shape.size=Vector2(size.x,10)
@@ -147,6 +148,48 @@ func spawn_item(p):
 	b.add_child(Art.new("pumpkin") if mode==24 else Item.new(mode))
 	info()
 
+const Burst=preload("res://blast.gd")
+var fuses={}
+var effects=Node2D.new()
+
+func ignite(b):
+	if b.has_meta("barrel") and not fuses.has(b):
+		fuses[b]=0.14
+		b.modulate=Color(2,1.3,0.7)
+
+func explode(p):
+	if effects.get_child_count()>=6: effects.get_child(0).free()
+	var fx=Burst.new()
+	fx.position=p
+	effects.add_child(fx)
+	for b in get_tree().get_nodes_in_group("mobile"):
+		var delta=b.position-p
+		var strength=1.0-delta.length()/255.0
+		if strength<=0: continue
+		if b.has_meta("barrel") and strength>0.22:
+			ignite(b)
+			continue
+		wake(b)
+		var direction=(delta.normalized()+Vector2.UP*0.48).normalized()
+		b.apply_central_impulse(direction*strength*minf(1250*b.mass,3400))
+		b.apply_torque_impulse(randf_range(-12000,12000)*strength)
+		damage(b,int(110*strength))
+
+func tick_fuses(dt):
+	for b in fuses.keys():
+		if not is_instance_valid(b) or not b.is_inside_tree():
+			fuses.erase(b)
+			continue
+		fuses[b]-=dt
+		if fuses[b]<=0:
+			var p=b.position
+			fuses.erase(b)
+			if held==b: held=null
+			world.remove_child(b)
+			b.queue_free()
+			explode(p)
+			info()
+
 func surface(p,size,k):
 	var b = block(self,p,size,0,"00000000")
 	if k: b.add_child(Art.new(k,size))
@@ -157,13 +200,15 @@ func _ready():
 	add_child(world)
 	for x in [188,1292]: surface(Vector2(x,340),Vector2(24,700),"")
 	for y in [-12,686]: surface(Vector2(740,y),Vector2(1080,24),"")
-	surface(Vector2(502,613),Vector2(604,122),"")
-	surface(Vector2(497,450),Vector2(198,12),"table")
-	for x in [336,658]: surface(Vector2(x,484),Vector2(68,12),"seat")
-	for y in [72,482]: surface(Vector2(782,y),Vector2(44,144),"")
-	surface(Vector2(781,280),Vector2(12,272),"")
+	var mask=Polygon2D.new()
+	mask.polygon=PackedVector2Array([Vector2(200,0),Vector2(1280,0),Vector2(1280,674),Vector2(200,674)])
+	mask.clip_children=CanvasItem.CLIP_CHILDREN_ONLY
+	mask.z_index=2
+	add_child(mask)
+	mask.add_child(effects)
 	menu()
 	add_child(status)
+	status.z_index=5
 	status.position = Vector2(222,688)
 	status.add_theme_font_size_override("font_size",16)
 	reset_room()
@@ -186,18 +231,17 @@ func select(i):
 func info():
 	status.text = "PIPL LAB      /      %s      •      %d / 80 тел" % [TOOLS[mode],get_tree().get_node_count_in_group("mobile")]
 
+	if mode==30: status.text+="     •     Коснись поля для взрыва"
 	if mode in range(12,18): status.text += "     •     "+EFFECTS[mode-12]+"  /  Коснись манекена"
 
 func reset_room():
 	for obj in world.get_children():
 		obj.free()
-	sit(336,1)
-	sit(658,-1)
-	var fruit = block(world,Vector2(497,420),Vector2(59,48),1,"00000000")
-	fruit.add_child(Art.new("pumpkin"))
-	var car = block(world,Vector2(1040,596),Vector2(420,122),55,"00000000")
-	car.get_child(0).position.y = 17
-	car.add_child(Art.new("car"))
+	fuses.clear()
+	for fx in effects.get_children(): fx.free()
+	pending=false
+	down=false
+	cooldown=0
 	hide_lines()
 	select(0)
 
@@ -242,25 +286,6 @@ func limb(root,p,size,parent=null,pivot=null):
 		b.set_meta("pin",pin)
 	return b
 
-func sit(x,s):
-	var root = Node2D.new()
-	world.add_child(root)
-	var chest = limb(root,Vector2(x,433),Vector2(26,74))
-	var head = limb(root,Vector2(x,376),Vector2(32,34),chest,Vector2(x,395))
-	head.get_child(2).scale.x = s
-	var thigh = limb(root,Vector2(x+25*s,469),Vector2(54,16),chest,Vector2(x,464))
-	var shin = limb(root,Vector2(x+47*s,511),Vector2(15,68),thigh,Vector2(x+47*s,474))
-	limb(root,Vector2(x+54*s,545),Vector2(29,12),shin,Vector2(x+47*s,541))
-	var arm = limb(root,Vector2(x+6*s,423),Vector2(14,42),chest,Vector2(x,405))
-	arm.rotation = -s*0.23
-	var hand = limb(root,Vector2(x+25*s,451),Vector2(13,38),arm,Vector2(x+12*s,441))
-	hand.rotation = -s*0.94
-	for part in root.get_children():
-		if part is RigidBody2D:
-			part.freeze = true
-			for other in root.get_children():
-				if other is RigidBody2D and other != part: part.add_collision_exception_with(other)
-
 func wake(b):
 	if b.freeze:
 		for part in b.get_parent().get_children():
@@ -304,6 +329,7 @@ func shoot(p):
 		if hit:
 			end = hit.position
 			if hit.collider is RigidBody2D:
+				ignite(hit.collider)
 				wake(hit.collider)
 				hit.collider.apply_impulse(dir*{4:480,5:160,8:850,9:185,10:1400,11:0}[mode],end-hit.collider.position)
 				damage(hit.collider,{4:40,5:20,8:100,9:14,10:0,11:8}[mode])
@@ -337,6 +363,7 @@ func act(p):
 	var space = get_world_2d().direct_space_state
 	if mode in WEAPONS:
 		shoot(p)
+	elif mode==30: explode(p)
 	elif mode>=18: spawn_item(p)
 	elif mode in [1,2,3]:
 		var count = get_tree().get_node_count_in_group("mobile")
@@ -373,6 +400,7 @@ func act(p):
 	info()
 
 func _physics_process(dt):
+	tick_fuses(dt)
 	cooldown -= dt
 	if pending:
 		pending = false

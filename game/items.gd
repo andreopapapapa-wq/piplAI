@@ -6,13 +6,20 @@ var icon
 func _init(index,small=false):
 	id = index
 	icon = small
-	if id >= 18 and icon:
+	if id >= 18 and id < 30 and icon:
 		scale = Vector2.ONE * (37.0/max(SIZES[id-18].x,SIZES[id-18].y))
 
 func rect(x,y,w,h,c):
 	draw_rect(Rect2(x,y,w,h),Color(c))
 
 func _draw():
+	if id==30:
+		for i in 10:
+			var v=Vector2.from_angle(i*TAU/10)
+			draw_line(v*5,v*(20 if i%2 else 14),Color.ORANGE,3)
+		draw_circle(Vector2.ZERO,10,Color("ff7324"))
+		draw_circle(Vector2.ZERO,6,Color("fff3a1"))
+		return
 	if id < 12:
 		rect(-18,-5,35,6,"e5edf5")
 		rect(-13,1,7,9,"a9a8b7")

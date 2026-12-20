@@ -63,7 +63,6 @@ func _draw():
 	match kind:
 		"room": room()
 		"icon": icon()
-		"car": car()
 		"pumpkin":
 			glow(0,0,66,"ff910d")
 			box(-4,-33,8,15,"77733c")
@@ -119,58 +118,8 @@ func room():
 		box(x-72,24,144,11,"ffffff")
 	for y in range(50,674,4):
 		box(200,y,1080,4,Color(0,0,0,0.28*y/674))
-	for x in [740,750]:
-		box(x,0,3,551,"9899a3")
-	for y in range(0,552,14): box(740,y,12,3,"848490")
-	for y in [0,418,552]:
-		var start=760 if y<552 else 200
-		var rows=9 if y==0 else 8
-		box(start,y,804-start,rows*16,"b5a09c")
-		for row in rows:
-			for x in range(start-22*(row%2),804,44):
-				var a=max(x,start)
-				var w=min(x+44,804)-a-3
-				box(a,y+row*16,w,13,["944643","893d40","994c48","78383a"][absi(int(x/22)+row*3)%4])
-				box(a,y+row*16,w,2,"c47869")
-				box(a,y+row*16+11,w,2,"673338")
-	box(775,144,12,274,"777985")
-	box(778,144,4,274,"dee0ec")
-	for y in [144,402]: box(770,y,22,16,"565766")
-	for x in [336,658]:
-		var side=1 if x==336 else -1
-		box(x-35*side-3,403,7,82,"936140")
-		for dx in [-26,26]: box(x+dx-3,484,7,68,"815235")
-	for x in [412,582]:
-		box(x-5,450,10,102,"653a2b")
-		box(x-4,450,4,102,"b08352")
-	box(200,546,604,6,"88848a")
 	box(200,674,1080,46,"111216")
 	box(200,674,1080,4,"646674")
 	box(0,0,200,720,"15161b")
 	box(196,0,4,720,"07080c")
 	draw_string(ThemeDB.fallback_font,Vector2(18,45),"PIPL  /  LAB",0,-1,26,Color.WHITE)
-	draw_string(ThemeDB.fallback_font,Vector2(955,228),"03",0,-1,112,Color("474751"))
-	draw_string(ThemeDB.fallback_font,Vector2(966,260),"Г А Р А Ж",0,-1,23,Color("62626d"))
-
-func car():
-	var path=PackedVector2Array([Vector2(-210,48),Vector2(-210,-12),Vector2(-162,-28),Vector2(-88,-70),Vector2(34,-70),Vector2(112,-24),Vector2(195,-9),Vector2(210,7),Vector2(210,48)])
-	draw_colored_polygon(path,Color("a30972"))
-	draw_polyline(path,Color("570e47"),5)
-	box(-206,7,412,32,"b81080")
-	box(-206,41,412,9,"68174f")
-	box(-202,0,399,3,"df309e")
-	for s in [-1,1]:
-		var pane=PackedVector2Array([Vector2(-24+6*s,-60),Vector2(-24+62*s,-60),Vector2(-24+119*s,-24),Vector2(-24+6*s,-24)])
-		draw_colored_polygon(pane,Color("242632"))
-		draw_polyline(pane,Color("65104f"),4)
-		beam(-20+40*s,-56,8+40*s,-28,"3e4050",7)
-		var x=s*137
-		for r in [39,32,23,18,8]:
-			draw_circle(Vector2(x,39),r,Color({39:"241825",32:"111216",23:"818492",18:"34353e",8:"babcc5"}[r]))
-		for i in 8:
-			var dir=Vector2.from_angle(i*PI/4)
-			draw_line(Vector2(x,39)+dir*6,Vector2(x,39)+dir*20,Color("979ba7"),4)
-	for x in [-111,-10]: box(x,-13,17,5,"f0badc")
-	box(-24,-21,3,60,"83105f")
-	box(-210,-6,24,12,"fa454e")
-	box(180,-3,25,11,"fff4c2")

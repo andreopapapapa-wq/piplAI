@@ -43,9 +43,6 @@ var guide=Line2D.new()
 var recent=[]
 var fx_player=preload("res://feedback.gd").new()
 
-var style_button
-var style_index=0
-const STYLES=["Обычный","Повязка","Маска","Золотой"]
 func layout():
 	var size=get_window().size
 	if size.y<=0: return
@@ -60,7 +57,6 @@ func layout():
 		walls[i].position.x=(arena_width+200)*0.5
 		walls[i].get_child(0).shape.size.x=arena_width-200
 	mask.polygon=PackedVector2Array([Vector2(200,0),Vector2(arena_width,0),Vector2(arena_width,674),Vector2(200,674)])
-	style_button.position=Vector2(arena_width-228,20)
 	fire_button.position=Vector2(arena_width-182,24)
 	grip_button.position=Vector2(arena_width-182,170)
 	release_button.position=Vector2(arena_width-182,108)
@@ -69,11 +65,6 @@ func layout():
 		if b.position.x>arena_width-25: b.position.x=arena_width-85
 
 func controls():
-	style_button=button_at(Vector2.ZERO,Vector2(210,58),"Вид · "+STYLES[0],18)
-	style_button.hide()
-	style_button.pressed.connect(func():
-		style_index=(style_index+1)%STYLES.size()
-		style_button.text="Вид · "+STYLES[style_index])
 	fire_button=button_at(Vector2.ZERO,Vector2(156,74),"ОГОНЬ",24)
 	var style=StyleBoxFlat.new()
 	style.bg_color=Color("bc492c")
@@ -308,6 +299,7 @@ func inject(b):
 		match mode:
 			12:
 				part.set_meta("hp",100)
+				part.get_child(2).heal()
 				part.get_child(2).modulate=Color.WHITE
 			13: part.freeze=true
 			14:
@@ -384,6 +376,7 @@ func spawn_item(p):
 const Burst=preload("res://blast.gd")
 var fuses={}
 var effects=Node2D.new()
+var stains=preload("res://stains.gd").new()
 
 func ignite(b):
 	if b.has_meta("barrel") and not fuses.has(b):
@@ -441,6 +434,7 @@ func _ready():
 	mask.clip_children=CanvasItem.CLIP_CHILDREN_ONLY
 	mask.z_index=2
 	add_child(mask)
+	mask.add_child(stains)
 	mask.add_child(effects)
 	menu()
 	controls()
@@ -454,7 +448,6 @@ func _ready():
 	reset_room()
 
 func select(i):
-	if style_button: style_button.visible=i==1
 	taps.clear()
 	down=false
 	if is_instance_valid(gun): drop()
@@ -481,6 +474,7 @@ func reset_room():
 	recent.clear()
 	for obj in world.get_children():
 		obj.free()
+	stains.clear()
 	fuses.clear()
 	for fx in effects.get_children(): fx.free()
 	taps.clear()
@@ -520,9 +514,6 @@ func limb(root,p,size,part,side,parent=null,pivot=null,angle=0.0):
 	b.rotation=angle
 	b.get_child(1).hide()
 	b.add_child(Figure.new(part,side,mode==31))
-	if mode!=31:
-		b.get_child(2).variant=style_index
-		if style_index==3: b.get_child(2).self_modulate=Color(1.35,1.08,0.12)
 	b.set_meta("hp",100)
 	b.contact_monitor = true
 	b.max_contacts_reported = 3
@@ -587,11 +578,15 @@ func impact(other,b):
 	if v.length() > 610:
 		damage(b,int((v.length()-610)*0.1))
 
-func damage(b,amount):
+func damage(b,amount,point=null):
 	if not b.has_meta("hp"): return
 	var hp = max(0,b.get_meta("hp")-amount)
 	b.set_meta("hp",hp)
-	b.get_child(2).modulate = Color("ae232b").lerp(Color.WHITE,hp/100.0)
+	var skin=b.get_child(2)
+	if skin.robot:
+		skin.modulate=Color("ae232b").lerp(Color.WHITE,hp/100.0)
+	elif amount>0:
+		skin.injure(b.position if point==null else point,amount,hp)
 	if hp == 0 and b.has_meta("pin"):
 		b.get_meta("pin").queue_free()
 		b.remove_meta("pin")
@@ -617,10 +612,11 @@ func shoot(p):
 				ignite(hit.collider)
 				wake(hit.collider)
 				hit.collider.apply_central_impulse(dir*{4:480,5:160,8:850,9:185,10:1400,11:0}[weapon])
-				damage(hit.collider,{4:40,5:20,8:100,9:14,10:0,11:8}[weapon])
+				damage(hit.collider,{4:40,5:20,8:100,9:14,10:0,11:8}[weapon],end)
 				if hit.collider.has_meta("hp") and not hit.collider.get_child(2).robot and weapon!=10:
 					var spray=preload("res://hit.gd").new()
 					spray.velocity=dir
+					for j in 5: stains.emit(end,dir.rotated(randf_range(-0.9,0.9))*randf_range(70,300))
 					spray.position=end
 					if effects.get_child_count()>=8: effects.get_child(0).free()
 					effects.add_child(spray)
@@ -734,6 +730,15 @@ func use_tool(p):
 func _physics_process(dt):
 	for limb_body in get_tree().get_nodes_in_group("articulated"):
 		limb_body.limit_joint()
+	for piece in get_tree().get_nodes_in_group("mobile"):
+		if not piece.has_meta("hp"): continue
+		var skin=piece.get_child(2)
+		if skin.bleeding<=0: continue
+		skin.bleeding-=dt
+		skin.drip_time-=dt
+		if skin.drip_time<=0:
+			skin.drip_time=0.14
+			stains.emit(skin.to_global(skin.wounds[-1].pos),Vector2(randf_range(-60,60),20))
 	tick_fuses(dt)
 	simulation_time+=dt
 	cooldown=maxf(0,cooldown-dt)

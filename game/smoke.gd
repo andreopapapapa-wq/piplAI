@@ -186,7 +186,6 @@ func test():
 	ok=ok and joints.size()==18 and peak<deg_to_rad(0.1)
 	lab.reset_room()
 	lab.select(1)
-	lab.style_button.pressed.emit()
 	lab.act(Vector2(440,546))
 	lab.select(4)
 	lab.act(Vector2(560,410))
@@ -202,5 +201,18 @@ func test():
 	ok=ok and lab.effects.get_child_count()>0
 	lab.drop()
 	ok=ok and lab.arm_pair.is_empty()
+	lab.reset_room()
+	lab.doll(Vector2(400,320))
+	var torso=lab.world.get_child(0).get_child(0)
+	var skin=torso.get_child(2)
+	for i in 2: lab.damage(torso,40,torso.position+Vector2(7,-8))
+	ok=ok and skin.wounds.size()==1 and skin.wounds[0].depth>=0.76
+	for i in 70: await physics_frame
+	ok=ok and not lab.stains.spots.is_empty()
+	lab.select(12)
+	lab.inject(torso)
+	ok=ok and skin.wounds.is_empty() and skin.bleeding==0
+	lab.reset_room()
+	ok=ok and lab.stains.spots.is_empty() and lab.stains.droplets.is_empty()
 	print("Smoke test: ",ok)
 	quit(0 if ok else 1)

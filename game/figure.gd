@@ -1,7 +1,6 @@
 extends Node2D
 
 var robot
-var variant=0
 var part
 const INK="343846"
 const JOINT="596171"
@@ -42,7 +41,7 @@ func pivot(x,y,r):
 func _draw():
 	if not robot:
 		human()
-		outfit()
+		draw_wounds()
 		return
 	match part:
 		"skull":
@@ -146,21 +145,56 @@ func syringe(tint):
 	tween.tween_property(needle,"modulate:a",0.0,0.2)
 	tween.tween_callback(needle.queue_free)
 
-func outfit():
-	if variant==1 and part=="skull":
-		rect(-16,1,32,8,"141627")
-		rect(-10,9,20,7,"090b19")
-	elif variant==2:
-		if part=="skull":
-			rect(-15,-15,29,25,"10121e")
-			rect(-10,9,20,7,"0d101c")
-			rect(4,-8,8,8,"cfced9")
-		if part=="lower": rect(-7,12,14,12,"191825")
-	elif variant==3:
-		if part=="skull":
-			rect(3,-9,10,10,"232126")
-			rect(5,-7,6,6,"e8dbab")
-		elif part=="torso":
-			rect(-12,-22,24,7,"322916")
-			rect(-12,10,24,5,"322916")
-		elif part in ["lower","shin"]: rect(-7,-22,14,4,"342a18")
+var wounds=[]
+var bleeding=0.0
+var drip_time=0.0
+
+func injure(point,power,health):
+	var extent=get_parent().get_child(0).shape.size*0.5
+	var p=to_local(point).clamp(-extent+Vector2(3,4),extent-Vector2(3,4))
+	var depth=clampf(power/90.0,0.2,1.0)
+	if health<=25: depth=1
+	for i in wounds.size():
+		if wounds[i].pos.distance_to(p)<6:
+			depth=minf(1,depth+wounds[i].depth)
+			wounds.remove_at(i)
+			break
+	if wounds.size()>=6: wounds.pop_front()
+	wounds.append({"pos":p.round(),"depth":depth})
+	bleeding=1.2+depth*2
+	queue_redraw()
+
+func heal():
+	wounds.clear()
+	bleeding=0
+	queue_redraw()
+
+func draw_wounds():
+	for wound in wounds:
+		var p=wound.pos
+		var deep=wound.depth>=0.76
+		var w=6 if part=="torso" or part=="skull" else 4
+		var r=w+3 if deep else 2+int(wound.depth*4)
+		draw_set_transform(p,0)
+		for y in range(-r,r+1,2):
+			var span=maxi(1,int(sqrt(r*r-y*y)))
+			rect(-span,y,span*2,2,"831629")
+			if span>2: rect(-span+2,y,2*span-4,2,"3b101b")
+		rect(-2,-2,5,5,"211c25")
+		rect(-r,0,2,5,"b41021")
+		rect(2,r-2,2,5,"921229")
+		if deep:
+			if part=="torso":
+				rect(-2,-9,4,19,"9d896b")
+				for y in [-7,-2,3]:
+					rect(-7,y,14,3,"d4c2a4")
+					rect(5,y+2,3,2,"afa184")
+			elif part=="skull":
+				rect(-5,-6,10,3,"cebfa6")
+				rect(-6,-3,3,8,"afa184")
+				rect(3,0,3,6,"e0ceb3")
+			else:
+				rect(-2,-8,4,7,"d7c5a5")
+				rect(0,-2,2,3,"d7c5a5")
+				rect(-3,2,4,7,"bfa988")
+		draw_set_transform(Vector2.ZERO,0)

@@ -225,8 +225,17 @@ func test():
 	lab.down=true
 	lab.cursor=Vector2(631,532)
 	lab.act(lab.cursor)
-	lab.cursor=Vector2(631,570)
 	for i in 32: await physics_frame
+	var target=lab.world.get_child(0).get_child(0)
+	ok=ok and target.get_meta("hp")==100 and get_node_count_in_group("embedded")==0
+	lab.cursor=Vector2(631,570)
+	for i in 3: await physics_frame
+	ok=ok and get_node_count_in_group("embedded")==0 and not target.get_child(2).slashes.is_empty()
+	lab.knife.stop()
+	lab.cursor=Vector2(590,551)
+	lab.act(lab.cursor)
+	lab.cursor=Vector2(653,551)
+	for i in 3: await physics_frame
 	var embedded=get_nodes_in_group("embedded")
 	print("Knife count: ",embedded.size())
 	ok=ok and embedded.size()==1
@@ -234,7 +243,10 @@ func test():
 		var stuck=embedded[0]
 		var skin_part=stuck.get_parent().get_child(2)
 		ok=ok and not skin_part.wounds.is_empty() and not skin_part.slashes.is_empty() and skin_part.bleeding>0
-		lab.act(stuck.to_global(Vector2(58,0)))
+		var handle=stuck.to_global(Vector2(58,0))
+		lab.act(handle)
+		ok=ok and get_node_count_in_group("embedded")==1
+		lab.knife.step(handle+Vector2(-30,0),0.016)
 		ok=ok and get_nodes_in_group("embedded").is_empty()
 	lab.down=false
 	lab.catalog.clear_scene(2)

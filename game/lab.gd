@@ -420,7 +420,7 @@ func info():
 	if is_instance_valid(gun): status.text=TOOLS[gun.get_meta("weapon")]+"    •    Тяни оружие, коснись цели и нажми ОГОНЬ"
 	if not arm_pair.is_empty(): status.text="Укажи цель перед персонажем и нажми ОГОНЬ"
 	if mode in WEAPONS: status.text+="    •    Коснись свободного места"
-	if mode==32: status.text="Нож   •   Веди по телу для пореза или удерживай 0,4 с"
+	if mode==32: status.text="Нож   •   Вдоль тела — порез  •  Остриём внутрь — укол"
 	if mode==30: status.text+="     •     Коснись поля для взрыва"
 	if mode in range(12,18): status.text += "     •     "+EFFECTS[mode-12]+"  /  Коснись манекена"
 
@@ -616,6 +616,7 @@ func _notification(what):
 
 func _input(e):
 	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT and not e.pressed:
+		if down and (mode==32 or knife.active): cursor=e.position
 		down = false
 		held = null
 	if e is InputEventMouseMotion and down and mode in [0,9,11,32]:
@@ -710,8 +711,8 @@ func _physics_process(dt):
 	if not taps.is_empty():
 		act(taps.pop_front())
 	if knife.active:
-		if down: knife.step(cursor,dt)
-		else: knife.stop()
+		knife.step(cursor,dt)
+		if not down: knife.stop()
 	if is_instance_valid(gun):
 		if held==gun and arm_pair.is_empty():
 			gun.position=cursor.clamp(Vector2(265,65),Vector2(arena_width-65,609))

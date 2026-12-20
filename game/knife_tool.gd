@@ -4,10 +4,14 @@ var lab
 var blade=Blade.new()
 var previous=Vector2.ZERO
 var contact
-var dwell=0.0
 var distance=0.0
 var last_cut=Vector2.ZERO
 var active=false
+var extracting
+var initial_grab=Vector2.ZERO
+var entry=Vector2.ZERO
+var inward=Vector2.ZERO
+var depth=0.0
 
 func _ready():
 	lab=get_parent()
@@ -18,60 +22,65 @@ func _ready():
 func stop():
 	active=false
 	contact=null
-	dwell=0
+	extracting=null
 	distance=0
+	depth=0
 	blade.hide()
+	blade.set_depth(0)
 
 func pull(p):
 	for stuck in get_tree().get_nodes_in_group("embedded"):
-		if stuck.to_local(p).distance_to(Vector2(59,0))<28:
-			var part=stuck.get_parent()
-			part.remove_child(stuck)
-			stuck.queue_free()
-			lab.status.text="Нож извлечён"
+		if stuck.to_local(p).distance_to(Vector2(59,0))<24:
+			stop()
+			active=true
+			extracting=stuck
+			initial_grab=p
+			lab.status.text="Потяни рукоятку назад вдоль клинка"
 			return true
 	return false
+
+func withdraw(p):
+	var axis=Vector2.RIGHT.rotated(extracting.global_rotation)
+	var shift=maxf(0,(p-initial_grab).dot(axis))
+	var delta=minf(shift,extracting.depth)
+	extracting.global_position+=axis*delta
+	initial_grab+=axis*delta
+	extracting.set_depth(extracting.depth-delta)
+	if extracting.depth>0.1: return
+	var part=extracting.get_parent()
+	lab.stains.emit(extracting.global_position,axis*65)
+	part.remove_child(extracting)
+	extracting.queue_free()
+	stop()
+	lab.status.text="Нож извлечён"
 
 func begin(p):
 	stop()
 	previous=p
 	active=true
 	blade.position=p
-	blade.rotation=-0.44
+	blade.rotation=-0.2
 	blade.show()
-	sample(p,0)
+	sample(p,Vector2.ZERO,0)
 
 func step(p,dt):
 	if not active: return
+	if is_instance_valid(extracting):
+		withdraw(p)
+		return
 	if p.x<200 or p.x>=lab.arena_width or p.y<0 or p.y>=674:
 		stop()
 		return
-	var travel=p.distance_to(previous)
-	var count=maxi(1,ceili(travel/4.0))
-	if travel>2: dwell=0
+	var motion=p-previous
+	if motion.length()<0.45: return
+	var count=maxi(1,ceili(motion.length()/2.5))
+	var speed=motion.length()/maxf(dt,0.001)
 	for i in count:
-		sample(previous.lerp(p,float(i+1)/count),travel/count)
+		sample(previous.lerp(p,float(i+1)/count),motion/count,speed)
+		if not active: return
 	previous=p
-	blade.position=p
-	if not is_instance_valid(contact): return
-	if travel<1.5: dwell+=dt
-	if dwell>=0.4:
-		if get_tree().get_node_count_in_group("embedded")>=12:
-			lab.status.text="Сначала вытащи один из ножей"
-			stop()
-			return
-		var stuck=Blade.new()
-		stuck.embedded=true
-		contact.add_child(stuck)
-		stuck.add_to_group("embedded")
-		stuck.global_position=p-Vector2.RIGHT.rotated(blade.rotation)*10
-		stuck.global_rotation=blade.rotation
-		stuck.z_index=4
-		cut(p,48)
-		lab.status.text="Нож остался в теле  •  Коснись рукоятки, чтобы извлечь"
-		stop()
 
-func sample(p,travel):
+func sample(p,motion,speed):
 	var q=PhysicsPointQueryParameters2D.new()
 	q.position=p
 	var target=null
@@ -79,21 +88,65 @@ func sample(p,travel):
 		var b=hit.collider
 		if not b.has_meta("hp") or b.get_child(2).robot: continue
 		if target==null or b.z_index>target.z_index: target=b
+	if not is_instance_valid(contact): contact=null
+	if contact!=null and depth>0 and motion.dot(inward)>0.01 and absf(motion.normalized().dot(inward))>0.72:
+		target=contact
 	if target!=contact:
 		contact=target
 		distance=0
-		dwell=0
-		last_cut=p
-		if target!=null: cut(p,17)
-	elif target!=null:
-		distance+=travel
-		if distance>=6:
-			distance-=6
-			target.get_child(2).slash(last_cut,p)
+		depth=0
+		blade.set_depth(0)
+		if target!=null:
+			var local=target.to_local(p)
+			var extent=target.get_child(0).shape.size*0.5
+			var edge=extent-local.abs()
+			var normal=Vector2(signf(local.x),0) if edge.x<=edge.y else Vector2(0,signf(local.y))
+			if normal==Vector2.ZERO: normal=Vector2.RIGHT
+			inward=-normal.rotated(target.rotation)
+			entry=p
 			last_cut=p
-			cut(p,13)
+			blade.rotation=(-inward).angle()
+	blade.position=p
+	if target==null:
+		if motion.length()>0.1:
+			blade.rotation=lerp_angle(blade.rotation,(-motion).angle(),0.24)
+		return
+	var forward=motion.dot(inward)
+	var lateral=absf(motion.cross(inward))
+	if forward>lateral*1.25 or (depth>0 and forward<0):
+		depth=clampf(depth+forward*clampf(0.35+speed/1700,0.35,0.86),0,17)
+		blade.set_depth(depth)
+		blade.position=entry+inward*depth
+		if depth>=10: embed()
+		return
+	if lateral<0.1: return
+	depth=0
+	blade.set_depth(0)
+	entry=p
+	distance+=lateral
+	if distance>=4:
+		var skin=target.get_child(2)
+		skin.slash(last_cut,p)
+		var amount=clampi(roundi(3+speed*0.009),4,13)
+		lab.damage(target,amount,p)
+		lab.stains.emit(p,-inward*randf_range(24,78)+motion.normalized()*32)
+		last_cut=p
+		distance=0
 
-func cut(p,amount):
-	lab.damage(contact,amount,p)
-	for i in 3:
-		lab.stains.emit(p,Vector2(randf_range(-120,120),randf_range(-120,20)))
+func embed():
+	if get_tree().get_node_count_in_group("embedded")>=12:
+		lab.status.text="Сначала вытащи один из ножей"
+		stop()
+		return
+	var stuck=Blade.new()
+	stuck.set_depth(depth)
+	contact.add_child(stuck)
+	stuck.add_to_group("embedded")
+	stuck.global_position=entry+inward*depth
+	stuck.global_rotation=(-inward).angle()
+	stuck.z_index=4
+	lab.damage(contact,42,entry)
+	contact.apply_central_impulse(inward*contact.mass*35)
+	for i in 4: lab.stains.emit(entry,-inward*randf_range(40,110))
+	lab.status.text="Потяни рукоятку назад, чтобы вытащить нож"
+	stop()

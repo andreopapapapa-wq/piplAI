@@ -21,10 +21,11 @@ jobs:
         run: |
           set -eo pipefail
           export HOME=/root
+          keytool -genkeypair -keystore /tmp/lab-debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           godot --headless --import
           timeout 45 godot --headless --script smoke.gd | tee /tmp/test.log
           grep -q 'Smoke test: true' /tmp/test.log
-          godot --headless --export-debug Android ../PiplLab.apk
+          godot --headless --verbose --export-debug Android ../PiplLab.apk
           unzip -Z1 ../PiplLab.apk > /tmp/entries
           for abi in armeabi-v7a arm64-v8a; do
             grep -Fx "lib/$abi/libgodot_android.so" /tmp/entries

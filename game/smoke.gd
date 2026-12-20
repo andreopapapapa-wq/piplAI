@@ -163,5 +163,26 @@ func test():
 	await tap(Vector2(143,187))
 	ok=ok and not paused
 	print("Arena width: ",lab.arena_width)
+	lab.reset_room()
+	var joints=[]
+	for x in [460,980]:
+		lab.doll(Vector2(x,320))
+		var obj=lab.world.get_child(-1)
+		lab.wake(obj.get_child(0))
+		for piece in obj.get_children():
+			if piece is RigidBody2D:
+				piece.gravity_scale=0
+				if piece.has_meta("pin"): joints.append(piece)
+	var peak=0.0
+	for frame in 240:
+		await physics_frame
+		for child in joints:
+			child.angular_velocity=5.0 if frame<120 else -5.0
+		await process_frame
+		for child in joints:
+			var angle=angle_difference(child.proximal.rotation,child.rotation)
+			peak=maxf(peak,absf(angle-clampf(angle,child.lower,child.upper)))
+	print("Max joint overshoot after correction (degrees): ",rad_to_deg(peak))
+	ok=ok and joints.size()==18 and peak<deg_to_rad(0.1)
 	print("Smoke test: ",ok)
 	quit(0 if ok else 1)

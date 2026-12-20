@@ -91,24 +91,55 @@ func _draw():
 			rect(4,12,4,5,RIM)
 			rect(-2,17,1,4,JOINT)
 
+const EDGE="83828f"
+const SKIN="b5b4bf"
+
+func panel(x,y,w,h,top=3,bottom=3):
+	rect(x,y,w,h,EDGE)
+	rect(x+3,y+top,w-6,h-top-bottom,SKIN)
+
 func human():
 	match part:
 		"skull":
-			rect(-7,12,14,12,RIM)
-			rect(-5,12,10,11,IVORY)
-			shell(-18,[[-11,22,2],[-15,30,3],[-16,33,20],[-14,30,5],[-10,23,4],[-6,16,2]])
-			rect(8,-7,4,7,JOINT)
-			rect(9,-7,2,2,RIM)
-			rect(-10,-16,21,2,LIT)
+			rect(-13,-16,26,3,EDGE)
+			rect(-16,-13,32,20,EDGE)
+			rect(-13,7,26,4,EDGE)
+			rect(-10,11,20,5,EDGE)
+			rect(-13,-13,26,20,SKIN)
+			rect(-10,7,20,4,SKIN)
+			rect(-7,11,14,2,SKIN)
+			rect(5,-7,6,6,EDGE)
 		"torso":
-			shell(-36,[[-9,19,3],[-14,28,4],[-16,33,19],[-15,31,9],[-14,28,17],[-15,30,15],[-12,25,6]])
+			rect(-10,-38,20,4,EDGE)
+			panel(-13,-35,26,70,0,0)
+			rect(-10,35,20,3,EDGE)
 		"upper":
-			shell(-22,[[-4,9,2],[-7,15,4],[-8,16,16],[-7,14,18],[-5,11,4]])
+			rect(-5,-19,10,3,EDGE)
+			panel(-7,-16,14,37,0,0)
 		"lower":
-			shell(-22,[[-5,10,2],[-7,14,16],[-6,12,12],[-5,11,3],[-6,14,8],[-4,10,3]])
-			rect(4,12,2,6,RIM)
+			panel(-7,-21,14,33,0,0)
+			rect(-4,12,8,3,EDGE)
+			panel(-7,15,14,9,0,3)
 		"thigh":
-			shell(-24,[[-6,14,3],[-9,19,13],[-8,17,12],[-7,15,12],[-6,13,7]])
+			panel(-7,-20,14,43,0,0)
 		"shin":
-			draw_circle(Vector2(0,-23),7,Color(RIM))
-			shell(-26,[[-5,11,2],[-7,14,9],[-8,15,8],[-7,14,7],[-6,12,8],[-5,10,9],[-6,14,2],[-6,19,2],[-6,23,3]])
+			panel(-7,-23,14,42,0,0)
+			rect(-7,19,25,6,EDGE)
+			rect(-4,18,19,4,SKIN)
+
+func syringe(tint):
+	var needle=Node2D.new()
+	add_child(needle)
+	needle.position=Vector2(12,0)
+	needle.rotation=-0.26
+	needle.draw.connect(func():
+		needle.draw_rect(Rect2(0,-1,42,2),Color("b1b8c2"))
+		needle.draw_rect(Rect2(6,-5,24,10),Color("345761"))
+		needle.draw_rect(Rect2(8,-3,20,6),Color(tint))
+		needle.draw_rect(Rect2(9,-3,18,2),Color("b5dbde"))
+		needle.draw_rect(Rect2(29,-7,3,14),Color("65a2ab"))
+		needle.draw_rect(Rect2(40,-5,3,10),Color("b1b8c2")))
+	var tween=needle.create_tween()
+	tween.tween_interval(0.65)
+	tween.tween_property(needle,"modulate:a",0.0,0.2)
+	tween.tween_callback(needle.queue_free)

@@ -4,3 +4,37 @@ func _integrate_forces(state):
 	if lock_rotation: return
 	state.angular_velocity=clampf(state.angular_velocity,-5.5,5.5)
 	state.linear_velocity=state.linear_velocity.limit_length(1050)
+	if has_meta("pin") and is_instance_valid(proximal):
+		var angle=angle_difference(proximal.rotation,state.transform.get_rotation())
+		var relative=state.angular_velocity-proximal.angular_velocity
+		var lo=minf(0,(lower-angle)/state.step)
+		var hi=maxf(0,(upper-angle)/state.step)
+		state.angular_velocity=proximal.angular_velocity+clampf(relative,lo,hi)
+
+var proximal: RigidBody2D
+var anchor_a: Vector2
+var anchor_b: Vector2
+var lower: float
+var upper: float
+
+func bind_joint(parent,point,minimum,maximum):
+	proximal=parent
+	anchor_a=parent.to_local(point)
+	anchor_b=to_local(point)
+	lower=minimum
+	upper=maximum
+	add_to_group("articulated")
+
+func limit_joint():
+	if lock_rotation or freeze or not has_meta("pin"): return
+	var delta=angle_difference(proximal.rotation,rotation)
+	var bound=clampf(delta,lower,upper)
+	var relative=angular_velocity-proximal.angular_velocity
+	if (delta>=upper and relative>0) or (delta<=lower and relative<0):
+		angular_velocity=proximal.angular_velocity
+	var pivot=proximal.to_global(anchor_a)
+	if absf(delta-bound)>0.00001:
+		rotation=proximal.rotation+bound
+	var correction=pivot-to_global(anchor_b)
+	if correction.length_squared()>0.25:
+		position+=correction

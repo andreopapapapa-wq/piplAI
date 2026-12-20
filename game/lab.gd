@@ -244,6 +244,7 @@ func inject(b):
 				part.gravity_scale=1
 				part.mass=part.get_meta("weight")
 		part.modulate=Color.WHITE if mode==17 else Color.WHITE.lerp(Color(Item.SERUM[mode-12]),0.42)
+		if part.get_child(2).part=="torso": part.get_child(2).syringe(Item.SERUM[mode-12])
 	info()
 
 func extra_box(b,pos,size):
@@ -449,10 +450,11 @@ func limb(root,p,size,part,side,parent=null,pivot=null,angle=0.0):
 		pin.position = pivot
 		pin.node_a = pin.get_path_to(parent)
 		pin.node_b = pin.get_path_to(b)
-		var angles={"skull":Vector2(-32,32),"thigh":Vector2(-84,38),"shin":Vector2(-8,105),"upper":Vector2(-122,68),"lower":Vector2(-110,5)}[part]
+		var angles={"skull":Vector2(-24,30),"thigh":Vector2(-84,38),"shin":Vector2(-3,112),"upper":Vector2(-122,68),"lower":Vector2(-125,3)}[part]
 		pin.angular_limit_lower=deg_to_rad(angles.x if side>0 else -angles.y)
 		pin.angular_limit_upper=deg_to_rad(angles.y if side>0 else -angles.x)
 		pin.angular_limit_enabled = false
+		b.bind_joint(parent,pivot,pin.angular_limit_lower,pin.angular_limit_upper)
 		b.set_meta("pin",pin)
 	return b
 
@@ -462,8 +464,6 @@ func wake(b):
 		b.get_parent().set_meta("loose",true)
 		for joint in b.get_parent().get_children():
 			if joint is RigidBody2D: joint.lock_rotation=false
-			if joint is PinJoint2D:
-				joint.angular_limit_enabled=true
 	if b.freeze and b.has_meta("hp"):
 		for part in b.get_parent().get_children():
 			if part is RigidBody2D: part.freeze = false
@@ -472,10 +472,9 @@ func doll(p):
 	var root = Node2D.new()
 	world.add_child(root)
 	var face=1 if p.x<(arena_width+200)/2 else -1
-	var chest=limb(root,p,Vector2(32,70),"torso",face)
-	limb(root,p+Vector2(2*face,-56),Vector2(34,36),"skull",face,chest,p+Vector2(0,-36))
+	var chest=limb(root,p,Vector2(32 if mode==31 else 26,70),"torso",face)
+	limb(root,p+Vector2(0,-56),Vector2(34,36) if mode==31 else Vector2(32,32),"skull",face,chest,p+Vector2(0,-36))
 	for side in [-1,1]:
-		var offset=face
 		var thigh=limb(root,p+Vector2(0,52),Vector2(17,44),"thigh",face,chest,p+Vector2(0,33),0.0)
 		var calf=limb(root,p+Vector2(0,97),Vector2(15,48),"shin",face,thigh,p+Vector2(0,74),0.0)
 		var sole=CollisionShape2D.new()
@@ -483,8 +482,8 @@ func doll(p):
 		sole.shape.size=Vector2(22,6)
 		sole.position=Vector2(face*5,21)
 		calf.add_child(sole)
-		var arm=limb(root,p+Vector2(-offset*2,-9),Vector2(15,39),"upper",face,chest,p+Vector2(-offset*3,-26),-offset*0.05)
-		var hand=limb(root,p+Vector2(offset*2,29),Vector2(13,40),"lower",face,arm,p+Vector2(-offset,10),-offset*0.14)
+		var arm=limb(root,p+Vector2(0,-9),Vector2(15,39),"upper",face,chest,p+Vector2(0,-26),0.0)
+		var hand=limb(root,p+Vector2(0,29),Vector2(13,40),"lower",face,arm,p+Vector2(0,10),0.0)
 		for piece in [thigh,calf,arm,hand]:
 			piece.z_index=-1 if side<0 else 1
 			if side<0: piece.get_child(2).self_modulate=Color("abb2c4")
@@ -536,13 +535,19 @@ func shoot(p):
 				wake(hit.collider)
 				hit.collider.apply_central_impulse(dir*{4:480,5:160,8:850,9:185,10:1400,11:0}[weapon])
 				damage(hit.collider,{4:40,5:20,8:100,9:14,10:0,11:8}[weapon])
+				if hit.collider.has_meta("hp") and not hit.collider.get_child(2).robot and weapon!=10:
+					var spray=preload("res://hit.gd").new()
+					spray.velocity=dir
+					spray.position=end
+					if effects.get_child_count()>=8: effects.get_child(0).free()
+					effects.add_child(spray)
 		if traces.size() <= i:
 			var line = Line2D.new()
 			line.width = 3
 			add_child(line)
 			traces.append(line)
 		traces[i].points = PackedVector2Array([origin,end])
-		traces[i].default_color = Color("ff4868") if weapon==11 else (Color.ORANGE if wide else Color.AQUA)
+		traces[i].default_color = Color("ff4868") if weapon==11 else (Color("ffc47a") if weapon!=10 else Color.AQUA)
 		traces[i].show()
 		if i==0: fx_player.shot(weapon,origin,end,axis,Color(Gun.ACCENT[weapon]))
 	trace_left=0.05
@@ -636,6 +641,8 @@ func use_tool(p):
 	info()
 
 func _physics_process(dt):
+	for limb_body in get_tree().get_nodes_in_group("articulated"):
+		limb_body.limit_joint()
 	tick_fuses(dt)
 	simulation_time+=dt
 	cooldown=maxf(0,cooldown-dt)

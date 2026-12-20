@@ -63,6 +63,7 @@ func _draw():
 	match kind:
 		"room": room()
 		"icon": icon()
+		"tab": tab()
 		"pumpkin":
 			glow(0,0,66,"ff910d")
 			box(-4,-33,8,15,"77733c")
@@ -107,3 +108,25 @@ func room():
 	box(0,0,200,720,"15161b")
 	box(196,0,4,720,"07080c")
 	draw_string(ThemeDB.fallback_font,Vector2(18,45),"PIPL  /  LAB",0,-1,26,Color.WHITE)
+
+func tab():
+	var c="f2f2f2"
+	match int(dims.x):
+		0:
+			for i in [-1,1]:
+				for j in [-1,1]: box(i*6-4,j*6-4,9,9,c)
+		1:
+			box(-12,-7,26,7,c)
+			box(-11,-1,14,4,c)
+			beam(-6,0,-10,11,c,6)
+		2:
+			draw_set_transform(Vector2.ZERO,-0.75)
+			box(-8,-5,15,10,c)
+			box(-13,-7,3,14,c)
+			box(7,-1,9,2,c)
+		3:
+			box(-12,-4,24,5,c)
+			for i in [-1,1]: box(8*i-2,0,4,11,c)
+		4:
+			draw_rect(Rect2(-10,-10,20,20),Color.WHITE,false,3)
+			for i in [-1,1]: beam(-8,i*8,8,-i*8,c,3)

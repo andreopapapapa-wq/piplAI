@@ -113,8 +113,8 @@ func test():
 			if piece is RigidBody2D: ok=ok and piece.position.is_finite() and abs(piece.angular_velocity)<9
 	lab.select(7)
 	await physics_frame
-	await tap(Vector2(140,90))
-	await tap(Vector2(53,270))
+	await tap(Vector2(60,22))
+	await tap(Vector2(32,120))
 	ok=ok and lab.mode==4
 	await tap(Vector2(490,300))
 	await tap(Vector2(490,305))
@@ -158,9 +158,9 @@ func test():
 	lab.ignite(lab.world.get_child(-1))
 	lab.undo_spawn()
 	ok=ok and lab.fuses.is_empty()
-	await tap(Vector2(143,187))
+	await tap(Vector2(123,565))
 	ok=ok and paused
-	await tap(Vector2(143,187))
+	await tap(Vector2(123,565))
 	ok=ok and not paused
 	print("Arena width: ",lab.arena_width)
 	lab.reset_room()
@@ -214,5 +214,32 @@ func test():
 	ok=ok and skin.wounds.is_empty() and skin.bleeding==0
 	lab.reset_room()
 	ok=ok and lab.stains.spots.is_empty() and lab.stains.droplets.is_empty()
+	lab.catalog.open_page(0)
+	lab.catalog.filter_items("НоЖ")
+	ok=ok and lab.catalog.cards[32].visible and not lab.catalog.cards[4].visible
+	lab.catalog.open_page(1)
+	lab.catalog.pick(32)
+	lab.doll(Vector2(640,551))
+	await physics_frame
+	await physics_frame
+	lab.down=true
+	lab.cursor=Vector2(631,532)
+	lab.act(lab.cursor)
+	lab.cursor=Vector2(631,570)
+	for i in 32: await physics_frame
+	var embedded=get_nodes_in_group("embedded")
+	print("Knife count: ",embedded.size())
+	ok=ok and embedded.size()==1
+	if not embedded.is_empty():
+		var stuck=embedded[0]
+		var skin_part=stuck.get_parent().get_child(2)
+		ok=ok and not skin_part.wounds.is_empty() and not skin_part.slashes.is_empty() and skin_part.bleeding>0
+		lab.act(stuck.to_global(Vector2(58,0)))
+		ok=ok and get_nodes_in_group("embedded").is_empty()
+	lab.down=false
+	lab.catalog.clear_scene(2)
+	ok=ok and lab.world.get_child_count()==0
+	lab.catalog.clear_scene(1)
+	ok=ok and lab.stains.droplets.is_empty()
 	print("Smoke test: ",ok)
 	quit(0 if ok else 1)

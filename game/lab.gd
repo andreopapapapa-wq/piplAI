@@ -1,6 +1,6 @@
 extends Node2D
 
-const TOOLS = ["Тянуть","Манекен","Ящик","Груз","Пистолет","Дробовик","Удалить","Сброс","Винтовка","Автомат","Импульс","Лазер","Лечение","Стазис","Полёт","Масса","Токсин","Очистка","Стол","Стул","Табурет","Шкаф","Кровать","Диван","Тыква","Мяч","Бочка","Доска","Бутылка","Колесо","Взрыв","Робот"]
+const TOOLS = ["Тянуть","Манекен","Ящик","Груз","Пистолет","Дробовик","Удалить","Сброс","Винтовка","Автомат","Импульс","Лазер","Лечение","Стазис","Полёт","Масса","Токсин","Очистка","Стол","Стул","Табурет","Шкаф","Кровать","Диван","Тыква","Мяч","Бочка","Доска","Бутылка","Колесо","Взрыв","Робот","Нож"]
 
 var mode = 0
 var world = Node2D.new()
@@ -18,13 +18,10 @@ var bar = CanvasLayer.new()
 const Art = preload("res://art.gd")
 
 const Item = preload("res://items.gd")
-const CATEGORIES = ["База","Оружие","Шприцы","Мебель","Вещи"]
-const PAGES = [[31,1,2,3,30,7],[4,5,8,9,10,11],[12,13,14,15,16,17],[18,19,20,21,22,23],[24,25,26,27,28,29]]
 const EFFECTS = ["Лечит повреждения","Фиксирует позу","Нулевая тяжесть","Увеличивает вес","Наносит урон","Снимает эффекты"]
 const WEAPONS = [4,5,8,9,10,11]
-var page = 0
-var tabs = []
-var cards = []
+var knife=preload("res://knife_tool.gd").new()
+var catalog=preload("res://catalog.gd").new()
 var slow = false
 
 const Gun=preload("res://gun.gd")
@@ -237,56 +234,11 @@ func button_at(pos,extent,title,font_size):
 func menu():
 	bar.layer=4
 	add_child(bar)
-	for i in CATEGORIES.size():
-		var tab=button_at(Vector2(8+92*(i%2),62+52*(i/2)),Vector2(88,48),CATEGORIES[i],16)
-		tab.pressed.connect(open_page.bind(i))
-		tabs.append(tab)
-	var pause_btn=button_at(Vector2(100,166),Vector2(88,48),"Пауза",16)
-	pause_btn.process_mode=Node.PROCESS_MODE_ALWAYS
-	pause_btn.pressed.connect(func():
-		trigger=false
-		firing=false
-		down=false
-		held=null
-		taps.clear()
-		get_tree().paused = not get_tree().paused
-		pause_btn.text = "Пуск" if get_tree().paused else "Пауза")
-	for i in 6:
-		var b=button_at(Vector2(8+92*(i%2),230+100*(i/2)),Vector2(88,94),"",15)
-		b.pressed.connect(pick.bind(i))
-		cards.append(b)
-	var drag=button_at(Vector2(8,542),Vector2(180,49),"Тянуть",18)
-	drag.pressed.connect(select.bind(0))
-	var erase=button_at(Vector2(8,598),Vector2(180,49),"Удалить",18)
-	erase.pressed.connect(select.bind(6))
-	var speed=button_at(Vector2(8,654),Vector2(180,49),"Время  ×1",17)
-	speed.pressed.connect(func():
-		slow = not slow
-		Engine.time_scale = 0.25 if slow else 1.0
-		speed.text = "Время  ×0.25" if slow else "Время  ×1")
-	open_page(0)
-
-func pick(slot):
-	select(PAGES[page][slot])
+	bar.add_child(catalog)
+	catalog.init(self)
 
 func open_page(index):
-	select(0)
-	page=index
-	for i in tabs.size():
-		tabs[i].modulate=Color("ffce7e") if i==page else Color("b8bfce")
-	for i in 6:
-		var b=cards[i]
-		var id=PAGES[page][i]
-		for child in b.get_children(): child.queue_free()
-		var icon=Gun.new(id,true) if id in WEAPONS else (Art.new("icon",Vector2(id,0)) if id<8 else Item.new(id,true))
-		icon.position=Vector2(44,32)
-		b.add_child(icon)
-		b.text="\n\n"+TOOLS[id]
-	highlight()
-
-func highlight():
-	for i in cards.size():
-		cards[i].modulate=Color("ffca76") if PAGES[page][i]==mode else Color.WHITE
+	catalog.open_page(index)
 
 func inject(b):
 	if not b.has_meta("hp"):
@@ -426,6 +378,7 @@ func _ready():
 	add_child(Art.new("room"))
 	get_child(0).z_index = -1
 	add_child(world)
+	add_child(knife)
 	add_child(fx_player)
 	for x in [188,1292]: surface(Vector2(x,340),Vector2(24,700),"")
 	for y in [-12,686]: surface(Vector2(740,y),Vector2(1080,24),"")
@@ -448,6 +401,7 @@ func _ready():
 	reset_room()
 
 func select(i):
+	knife.stop()
 	taps.clear()
 	down=false
 	if is_instance_valid(gun): drop()
@@ -457,7 +411,7 @@ func select(i):
 		return
 	mode = i
 	queue_redraw()
-	highlight()
+	catalog.highlight()
 	info()
 
 func info():
@@ -466,6 +420,7 @@ func info():
 	if is_instance_valid(gun): status.text=TOOLS[gun.get_meta("weapon")]+"    •    Тяни оружие, коснись цели и нажми ОГОНЬ"
 	if not arm_pair.is_empty(): status.text="Укажи цель перед персонажем и нажми ОГОНЬ"
 	if mode in WEAPONS: status.text+="    •    Коснись свободного места"
+	if mode==32: status.text="Нож   •   Веди по телу для пореза или удерживай 0,4 с"
 	if mode==30: status.text+="     •     Коснись поля для взрыва"
 	if mode in range(12,18): status.text += "     •     "+EFFECTS[mode-12]+"  /  Коснись манекена"
 
@@ -644,12 +599,15 @@ func hide_lines():
 
 func _unhandled_input(e):
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed:
+		catalog.search.release_focus()
+		catalog.drawer.hide()
 		cursor = e.position
 		down = cursor.x > 200 and cursor.x < arena_width and cursor.y > 0 and cursor.y < 674
 		if down: taps.append(cursor)
 
 func _notification(what):
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
+		knife.stop()
 		down=false
 		trigger=false
 		firing=false
@@ -660,7 +618,7 @@ func _input(e):
 	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT and not e.pressed:
 		down = false
 		held = null
-	if e is InputEventMouseMotion and down and mode in [0,9,11]:
+	if e is InputEventMouseMotion and down and mode in [0,9,11,32]:
 		cursor = e.position
 
 func act(p):
@@ -671,6 +629,10 @@ func act(p):
 		recent.append(world.get_child(-1))
 
 func use_tool(p):
+	if mode in [0,32] and knife.pull(p): return
+	if mode==32:
+		knife.begin(p)
+		return
 	if is_instance_valid(gun):
 		if gun.position.distance_to(p)<maxf(42,Gun.WIDTH[gun.get_meta("weapon")]*0.55):
 			if down: held=gun
@@ -747,6 +709,9 @@ func _physics_process(dt):
 		if trace_left<=0: hide_lines()
 	if not taps.is_empty():
 		act(taps.pop_front())
+	if knife.active:
+		if down: knife.step(cursor,dt)
+		else: knife.stop()
 	if is_instance_valid(gun):
 		if held==gun and arm_pair.is_empty():
 			gun.position=cursor.clamp(Vector2(265,65),Vector2(arena_width-65,609))

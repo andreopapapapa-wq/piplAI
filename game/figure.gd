@@ -146,6 +146,7 @@ func syringe(tint):
 	tween.tween_callback(needle.queue_free)
 
 var wounds=[]
+var slashes=[]
 var bleeding=0.0
 var drip_time=0.0
 
@@ -166,10 +167,19 @@ func injure(point,power,health):
 
 func heal():
 	wounds.clear()
+	slashes.clear()
 	bleeding=0
 	queue_redraw()
 
+func slash(start,end):
+	if slashes.size()>=24: slashes.pop_front()
+	slashes.append([to_local(start),to_local(end)])
+	queue_redraw()
+
 func draw_wounds():
+	for line in slashes:
+		draw_line(line[0],line[1],Color("86132a"),3.5)
+		draw_line(line[0],line[1],Color("3c0c17"),1.5)
 	for wound in wounds:
 		var p=wound.pos
 		var deep=wound.depth>=0.76

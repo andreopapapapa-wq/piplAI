@@ -149,7 +149,6 @@ func room():
 	box(0,0,200,720,"15161b")
 	box(196,0,4,720,"07080c")
 	draw_string(ThemeDB.fallback_font,Vector2(18,45),"PIPL  /  LAB",0,-1,26,Color.WHITE)
-	draw_string(ThemeDB.fallback_font,Vector2(18,80),"ИНСТРУМЕНТЫ",0,-1,16,Color("a5a7b5"))
 	draw_string(ThemeDB.fallback_font,Vector2(955,228),"03",0,-1,112,Color("474751"))
 	draw_string(ThemeDB.fallback_font,Vector2(966,260),"Г А Р А Ж",0,-1,23,Color("62626d"))
 

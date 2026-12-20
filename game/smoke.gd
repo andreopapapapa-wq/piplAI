@@ -29,5 +29,29 @@ func test():
 	ok = ok and get_node_count_in_group("mobile") == 16
 	lab.select(7)
 	ok = ok and lab.mode == 0 and get_node_count_in_group("mobile") == 16
+	for i in 5: lab.open_page(i)
+	chest=lab.world.get_child(0).get_child(0)
+	var original=chest.mass
+	for i in [16,12,13,14,15,17]:
+		lab.select(i)
+		lab.inject(chest)
+		match i:
+			16: ok=ok and chest.get_meta("hp")==68
+			12: ok=ok and chest.get_meta("hp")==100
+			13: ok=ok and chest.freeze
+			14: ok=ok and not chest.freeze and chest.gravity_scale==0
+			15: ok=ok and chest.mass==original*4
+			17: ok=ok and chest.mass==original and chest.gravity_scale==1
+	for i in range(18,30):
+		lab.select(i)
+		lab.act(Vector2(1000,220))
+		ok=ok and get_node_count_in_group("mobile")==17
+		lab.select(7)
+		await physics_frame
+	for i in range(8,12):
+		lab.cooldown=0
+		lab.select(i)
+		lab.act(Vector2(336,433))
+		ok=ok and lab.cooldown>0
 	print("Smoke test: ",ok)
 	quit(0 if ok else 1)

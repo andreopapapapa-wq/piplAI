@@ -1,6 +1,6 @@
 extends Node2D
 
-const TOOLS = ["Тянуть","Манекен","Ящик","Груз","Пистолет","Дробовик","Удалить","Сброс"]
+const TOOLS = ["Тянуть","Манекен","Ящик","Груз","Пистолет","Дробовик","Удалить","Сброс","Винтовка","Автомат","Импульс","Лазер","Лечение","Стазис","Полёт","Масса","Токсин","Очистка","Стол","Стул","Табурет","Шкаф","Кровать","Диван","Тыква","Мяч","Бочка","Доска","Бутылка","Колесо"]
 const PORT = Vector2(220,295)
 var mode = 0
 var world = Node2D.new()
@@ -11,9 +11,141 @@ var down = false
 var cooldown = 0.0
 var traces = []
 var status = Label.new()
-var bar = VBoxContainer.new()
+var bar = CanvasLayer.new()
 
 const Art = preload("res://art.gd")
+
+const Item = preload("res://items.gd")
+const CATEGORIES = ["База","Оружие","Шприцы","Мебель","Вещи"]
+const PAGES = [[0,1,2,3,6,7],[4,5,8,9,10,11],[12,13,14,15,16,17],[18,19,20,21,22,23],[24,25,26,27,28,29]]
+const EFFECTS = ["Лечит повреждения","Фиксирует позу","Нулевая тяжесть","Увеличивает вес","Наносит урон","Снимает эффекты"]
+const WEAPONS = [4,5,8,9,10,11]
+var page = 0
+var tabs = []
+var cards = []
+var slow = false
+
+func button_at(pos,extent,title,font_size):
+	var btn=Button.new()
+	btn.position=pos
+	btn.size=extent
+	btn.text=title
+	btn.focus_mode=Control.FOCUS_NONE
+	btn.add_theme_font_size_override("font_size",font_size)
+	bar.add_child(btn)
+	return btn
+
+func menu():
+	bar.layer=4
+	add_child(bar)
+	for i in CATEGORIES.size():
+		var tab=button_at(Vector2(8+92*(i%2),62+52*(i/2)),Vector2(88,48),CATEGORIES[i],16)
+		tab.pressed.connect(open_page.bind(i))
+		tabs.append(tab)
+	var pause_btn=button_at(Vector2(100,166),Vector2(88,48),"Пауза",16)
+	pause_btn.process_mode=Node.PROCESS_MODE_ALWAYS
+	pause_btn.pressed.connect(func():
+		down=false
+		held=null
+		get_tree().paused = not get_tree().paused
+		pause_btn.text = "Пуск" if get_tree().paused else "Пауза")
+	for i in 6:
+		var b=button_at(Vector2(8+92*(i%2),230+100*(i/2)),Vector2(88,94),"",15)
+		b.pressed.connect(pick.bind(i))
+		cards.append(b)
+	var drag=button_at(Vector2(8,542),Vector2(180,49),"Тянуть",18)
+	drag.pressed.connect(select.bind(0))
+	var erase=button_at(Vector2(8,598),Vector2(180,49),"Удалить",18)
+	erase.pressed.connect(select.bind(6))
+	var speed=button_at(Vector2(8,654),Vector2(180,49),"Время  ×1",17)
+	speed.pressed.connect(func():
+		slow = not slow
+		Engine.time_scale = 0.25 if slow else 1.0
+		speed.text = "Время  ×0.25" if slow else "Время  ×1")
+	open_page(0)
+
+func pick(slot):
+	select(PAGES[page][slot])
+
+func open_page(index):
+	select(0)
+	page=index
+	for i in tabs.size():
+		tabs[i].modulate=Color("ffce7e") if i==page else Color("b8bfce")
+	for i in 6:
+		var b=cards[i]
+		var id=PAGES[page][i]
+		for child in b.get_children(): child.queue_free()
+		var icon=Art.new("icon",Vector2(id,0)) if id<8 else Item.new(id,true)
+		icon.position=Vector2(44,32)
+		b.add_child(icon)
+		b.text="\n\n"+TOOLS[id]
+	highlight()
+
+func highlight():
+	for i in cards.size():
+		cards[i].modulate=Color("ffca76") if PAGES[page][i]==mode else Color.WHITE
+
+func inject(b):
+	if not b.has_meta("hp"):
+		status.text="Выбери манекен"
+		return
+	wake(b)
+	for part in b.get_parent().get_children():
+		if not part is RigidBody2D: continue
+		if not part.has_meta("weight"): part.set_meta("weight",part.mass)
+		match mode:
+			12:
+				part.set_meta("hp",100)
+				part.get_child(2).modulate=Color.WHITE
+			13: part.freeze=true
+			14:
+				part.gravity_scale=0
+				part.linear_velocity=Vector2.UP*55
+			15:
+				part.mass=part.get_meta("weight")*4
+				part.gravity_scale=1.6
+			16: damage(part,32)
+			17:
+				part.gravity_scale=1
+				part.mass=part.get_meta("weight")
+		part.modulate=Color.WHITE if mode==17 else Color.WHITE.lerp(Color(Item.SERUM[mode-12]),0.42)
+	info()
+
+func spawn_item(p):
+	var size=Item.SIZES[mode-18]
+	var q=PhysicsShapeQueryParameters2D.new()
+	q.shape=RectangleShape2D.new()
+	q.shape.size=size
+	q.transform=Transform2D(0,p)
+	if get_tree().get_node_count_in_group("mobile")>=80 or get_world_2d().direct_space_state.intersect_shape(q,1):
+		status.text="Нет места или достигнут лимит"
+		return
+	var b=block(world,p,size,[8,4,3,19,11,14,1,1,10,2,0.5,4][mode-18],"00000000")
+	if mode in [18,19,20]:
+		var top=0 if mode==19 else -size.y/2
+		b.get_child(0).shape.size=Vector2(size.x,10)
+		b.get_child(0).position.y=top+5
+		for side in [-1,1]:
+			var leg=CollisionShape2D.new()
+			leg.shape=RectangleShape2D.new()
+			leg.shape.size=Vector2(9,size.y/2-top)
+			leg.position=Vector2(side*(size.x/2-8),top/2+size.y/4)
+			b.add_child(leg)
+		if mode==19:
+			var back=CollisionShape2D.new()
+			back.shape=RectangleShape2D.new()
+			back.shape.size=Vector2(8,55)
+			back.position=Vector2(-27,-27)
+			b.add_child(back)
+	if mode in [25,29]:
+		var circle=CircleShape2D.new()
+		circle.radius=size.x/2
+		b.get_child(0).shape=circle
+		b.physics_material_override=PhysicsMaterial.new()
+		b.physics_material_override.bounce=0.82 if mode==25 else 0.25
+	b.add_child(Art.new("pumpkin") if mode==24 else Item.new(mode))
+	info()
 
 func surface(p,size,k):
 	var b = block(self,p,size,0,"00000000")
@@ -30,29 +162,14 @@ func _ready():
 	for x in [336,658]: surface(Vector2(x,484),Vector2(68,12),"seat")
 	for y in [72,482]: surface(Vector2(782,y),Vector2(44,144),"")
 	surface(Vector2(781,280),Vector2(12,272),"")
-	add_child(bar)
-	bar.position = Vector2(10,100)
-	bar.add_theme_constant_override("separation",6)
-	for i in TOOLS.size():
-		var b = Button.new()
-		b.text = TOOLS[i]
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.add_theme_constant_override("h_separation",8)
-		b.text = "        " + b.text
-		var icon = Art.new("icon",Vector2(i,0))
-		icon.position = Vector2(26,32)
-		b.add_child(icon)
-		b.custom_minimum_size = Vector2(176,65)
-		b.add_theme_font_size_override("font_size",20)
-		b.pressed.connect(select.bind(i))
-		bar.add_child(b)
+	menu()
 	add_child(status)
 	status.position = Vector2(222,688)
 	status.add_theme_font_size_override("font_size",16)
 	reset_room()
 
 func _draw():
-	if mode in [4,5]:
+	if mode in WEAPONS:
 		draw_circle(PORT,10,Color.ORANGE)
 		draw_circle(PORT,5,Color.BLACK)
 
@@ -63,12 +180,13 @@ func select(i):
 		return
 	mode = i
 	queue_redraw()
-	for j in TOOLS.size():
-		bar.get_child(j).modulate = Color("ffcc83") if i == j else Color("b9bac6")
+	highlight()
 	info()
 
 func info():
 	status.text = "PIPL LAB      /      %s      •      %d / 80 тел" % [TOOLS[mode],get_tree().get_node_count_in_group("mobile")]
+
+	if mode in range(12,18): status.text += "     •     "+EFFECTS[mode-12]+"  /  Коснись манекена"
 
 func reset_room():
 	for obj in world.get_children():
@@ -178,7 +296,7 @@ func damage(b,amount):
 func shoot(p):
 	if cooldown > 0: return
 	var wide = mode == 5
-	cooldown = 0.7 if wide else 0.2
+	cooldown = {4:0.2,5:0.7,8:0.9,9:0.11,10:0.45,11:0.065}[mode]
 	for i in range(7 if wide else 1):
 		var dir = PORT.direction_to(p).rotated((i-3)*0.052 if wide else 0.0)
 		var end = PORT+dir*1500
@@ -187,15 +305,15 @@ func shoot(p):
 			end = hit.position
 			if hit.collider is RigidBody2D:
 				wake(hit.collider)
-				hit.collider.apply_impulse(dir*(160 if wide else 480),end-hit.collider.position)
-				damage(hit.collider,20 if wide else 40)
+				hit.collider.apply_impulse(dir*{4:480,5:160,8:850,9:185,10:1400,11:0}[mode],end-hit.collider.position)
+				damage(hit.collider,{4:40,5:20,8:100,9:14,10:0,11:8}[mode])
 		if traces.size() <= i:
 			var line = Line2D.new()
 			line.width = 3
 			add_child(line)
 			traces.append(line)
 		traces[i].points = PackedVector2Array([PORT,end])
-		traces[i].default_color = Color.ORANGE if wide else Color.AQUA
+		traces[i].default_color = Color("ff4868") if mode==11 else (Color.ORANGE if wide else Color.AQUA)
 		traces[i].show()
 	get_tree().create_timer(0.08).timeout.connect(hide_lines)
 
@@ -212,13 +330,14 @@ func _input(e):
 	if e is InputEventMouseButton and not e.pressed:
 		down = false
 		held = null
-	if e is InputEventMouseMotion and down and mode == 0:
+	if e is InputEventMouseMotion and down and mode in [0,9,11]:
 		cursor = e.position
 
 func act(p):
 	var space = get_world_2d().direct_space_state
-	if mode in [4,5]:
+	if mode in WEAPONS:
 		shoot(p)
+	elif mode>=18: spawn_item(p)
 	elif mode in [1,2,3]:
 		var count = get_tree().get_node_count_in_group("mobile")
 		if count + (10 if mode == 1 else 1) > 80:
@@ -241,6 +360,9 @@ func act(p):
 		if hits.is_empty(): return
 		var b = hits[0].collider
 		if b is RigidBody2D:
+			if mode in range(12,18):
+				inject(b)
+				return
 			if mode == 6:
 				var obj = b if b.get_parent() == world else b.get_parent()
 				world.remove_child(obj)
@@ -255,6 +377,7 @@ func _physics_process(dt):
 	if pending:
 		pending = false
 		act(cursor)
+	elif down and mode in [9,11] and cursor.x>200: shoot(cursor)
 	if is_instance_valid(held):
 		var diff = cursor.clamp(Vector2(223,25),Vector2(1240,640))-held.position
 		held.apply_central_force((diff*150-held.linear_velocity*18).limit_length(18000)*held.mass)

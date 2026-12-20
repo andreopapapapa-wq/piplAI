@@ -9,7 +9,13 @@ public class Impact : MonoBehaviour
     {
         float speed = Mathf.Abs(Vector2.Dot(hit.relativeVelocity, hit.GetContact(0).normal));
         if (speed <= 6 || health <= 0) return;
-        health = Mathf.Max(0, health - (speed - 6) * 9);
+        Damage((speed - 6) * 9);
+    }
+
+    public void Damage(float amount)
+    {
+        if (health <= 0) return;
+        health = Mathf.Max(0, health - amount);
         GetComponent<SpriteRenderer>().color = Color.Lerp(Color.red, original, health / 100);
         if (health == 0)
         {

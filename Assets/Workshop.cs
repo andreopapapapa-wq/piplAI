@@ -7,7 +7,7 @@ public class Workshop : MonoBehaviour
     TargetJoint2D grip;
     Transform items;
     int mode;
-    readonly string[] labels = { "Тянуть", "Манекен", "Ящик", "Груз", "Удалить", "Сброс" };
+    readonly string[] labels = { "Тянуть", "Манекен", "Ящик", "Груз", "Удалить", "Пистолет", "Дробовик", "Сброс" };
     float Bar => Screen.height * .13f;
 
     void Start()
@@ -87,6 +87,40 @@ public class Workshop : MonoBehaviour
         }
     }
 
+    float readyAt;
+
+    void Shoot(Vector2 target, bool spread)
+    {
+        if (Time.time < readyAt) return;
+        Vector2 origin = new Vector2(-5 * view.aspect + .6f, 1);
+        Vector2 aim = (target - origin).normalized;
+        if (aim == Vector2.zero) return;
+        readyAt = Time.time + (spread ? .7f : .2f);
+        int radius = spread ? 3 : 0;
+        for (int i = -radius; i <= radius; i++)
+        {
+            Vector2 dir = Quaternion.Euler(0,0,i * 3f) * (Vector3)aim;
+            var hit = Physics2D.Raycast(origin, dir, 40);
+            if (hit.rigidbody)
+            {
+                hit.rigidbody.AddForceAtPosition(dir * (spread ? 2 : 6), hit.point, ForceMode2D.Impulse);
+                var part = hit.rigidbody.GetComponent<Impact>();
+                if (part) part.Damage(spread ? 20 : 40);
+            }
+            float length = hit.collider ? hit.distance : 40;
+            var flash = new GameObject("Tracer");
+            flash.transform.SetParent(items);
+            flash.transform.position = origin + dir * length * .5f;
+            flash.transform.right = dir;
+            flash.transform.localScale = new Vector3(length,.025f,1);
+            var line = flash.AddComponent<SpriteRenderer>();
+            line.sprite = tile;
+            line.sortingOrder = 2;
+            line.color = spread ? Color.yellow : Color.cyan;
+            Destroy(flash,.08f);
+        }
+    }
+
     void Update()
     {
         Vector2 screen = Input.mousePosition;
@@ -97,7 +131,8 @@ public class Workshop : MonoBehaviour
             else Destroy(grip);
         }
         if (!Input.GetMouseButtonDown(0) || screen.y >= Screen.height-Bar) return;
-        if (mode == 1) Doll(p);
+        if (mode == 5 || mode == 6) Shoot(p, mode == 6);
+        else if (mode == 1) Doll(p);
         else if (mode == 2) Block(items,p.x,p.y,1,1,Color.yellow,3);
         else if (mode == 3) Block(items,p.x,p.y,.65f,.65f,new Color(.95f,.42f,.16f),18);
         else
@@ -126,7 +161,7 @@ public class Workshop : MonoBehaviour
         {
             GUI.backgroundColor = i == mode ? Color.cyan : Color.white;
             if (!GUI.Button(new Rect(width*i,0,width,Bar),labels[i],style)) continue;
-            if (i == 5) ResetRoom();
+            if (i == 7) ResetRoom();
             else mode = i;
         }
         GUI.backgroundColor = Color.white;

@@ -140,7 +140,7 @@ func make_icon(id):
 		var blade=preload("res://blade.gd").new()
 		blade.rotation=-0.75
 		blade.position=Vector2(-20,19)
-		blade.scale=Vector2.ONE*0.72
+		blade.scale=Vector2.ONE*1.14
 		icon.add_child(blade)
 	elif id in [1,31]:
 		icon=Figure.new("skull",1,id==31)

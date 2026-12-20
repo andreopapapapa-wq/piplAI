@@ -243,7 +243,7 @@ func test():
 		var stuck=embedded[0]
 		var skin_part=stuck.get_parent().get_child(2)
 		ok=ok and not skin_part.wounds.is_empty() and not skin_part.slashes.is_empty() and skin_part.bleeding>0
-		var handle=stuck.to_global(Vector2(58,0))
+		var handle=stuck.to_global(Vector2(38,0))
 		lab.act(handle)
 		ok=ok and get_node_count_in_group("embedded")==1
 		lab.knife.step(handle+Vector2(-30,0),0.016)

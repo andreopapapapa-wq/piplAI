@@ -30,7 +30,7 @@ func stop():
 
 func pull(p):
 	for stuck in get_tree().get_nodes_in_group("embedded"):
-		if stuck.to_local(p).distance_to(Vector2(59,0))<24:
+		if stuck.to_local(p).distance_to(Vector2(Blade.GRIP,0))<24:
 			stop()
 			active=true
 			extracting=stuck
@@ -114,10 +114,10 @@ func sample(p,motion,speed):
 	var forward=motion.dot(inward)
 	var lateral=absf(motion.cross(inward))
 	if forward>lateral*1.25 or (depth>0 and forward<0):
-		depth=clampf(depth+forward*clampf(0.35+speed/1700,0.35,0.86),0,17)
+		depth=clampf(depth+forward*clampf(0.35+speed/1700,0.35,0.86),0,13)
 		blade.set_depth(depth)
 		blade.position=entry+inward*depth
-		if depth>=10: embed()
+		if depth>=8: embed()
 		return
 	if lateral<0.1: return
 	depth=0

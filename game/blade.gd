@@ -1,19 +1,32 @@
 extends Node2D
 
+# Seventeen pixel-art cells from tip to pommel.
+const LENGTH=47.0
+const GRIP=38.0
+const UNIT=LENGTH/17.0
 var depth=0.0
 
 func set_depth(value):
-	depth=value
+	depth=clampf(value,0,9*UNIT)
 	queue_redraw()
 
+func strip(x,y,w,h,tint):
+	var left=maxf(x*UNIT,depth)
+	var right=(x+w)*UNIT
+	if right>left:
+		draw_rect(Rect2(left,(y-1.5)*UNIT,right-left,h*UNIT),Color(tint))
+
 func _draw():
-	var edge=depth
-	draw_colored_polygon(PackedVector2Array([Vector2(edge,0),Vector2(16,-5),Vector2(44,-5),Vector2(44,5),Vector2(18,5)]),Color("98a9bd"))
-	draw_colored_polygon(PackedVector2Array([Vector2(edge,0),Vector2(21,2),Vector2(44,2),Vector2(44,5),Vector2(18,5)]),Color("eef7ff"))
-	draw_rect(Rect2(43,-9,4,18),Color("637180"))
-	draw_rect(Rect2(47,-5,28,10),Color("713425"))
-	draw_rect(Rect2(47,-5,28,3),Color("c7844b"))
-	for x in [51,66]: draw_rect(Rect2(x,-1,3,3),Color("e9c696"))
-	draw_rect(Rect2(74,-6,4,12),Color("929fad"))
+	strip(0,0,10,1,"8c8c99")
+	strip(1,1,9,1,"838391")
+	strip(2,2,8,1,"757581")
+	strip(9,0,1,3,"62626f")
+	strip(8.7,0.3,0.3,2.1,"adaeb9")
+	strip(10,0,1,4,"08090e")
+	strip(11,0,5,2,"0c0d13")
+	strip(11,2,1,1,"101117")
+	strip(14,2,3,1,"090a10")
+	strip(16,1,1,1,"090a10")
+	strip(11,0,4,0.4,"17181f")
 	if depth>0:
-		draw_rect(Rect2(depth,-2,7,5),Color("a61226"))
+		draw_rect(Rect2(depth,-2,3,4),Color("761527"))

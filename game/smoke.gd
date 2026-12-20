@@ -67,5 +67,12 @@ func test():
 	ok=ok and get_node_count_in_group("mobile")==1 and lab.world.get_child(0).linear_velocity.x>0
 	lab.select(7)
 	ok=ok and lab.effects.get_child_count()==0 and lab.fuses.is_empty()
+	lab.select(31)
+	lab.act(Vector2(580,548))
+	for i in 150: await physics_frame
+	var body=lab.world.get_child(0).get_child(0)
+	ok=ok and body.position.is_finite() and abs(body.position.y-550)<8 and body.lock_rotation
+	lab.explode(body.position)
+	ok=ok and not body.lock_rotation
 	print("Smoke test: ",ok)
 	quit(0 if ok else 1)

@@ -13,6 +13,13 @@ func rect(x,y,w,h,c):
 	draw_rect(Rect2(x,y,w,h),Color(c))
 
 func _draw():
+	if id==31:
+		rect(-14,-14,28,24,"c7ced9")
+		rect(-11,-16,21,3,"ffffff")
+		rect(-6,-8,22,9,"172131")
+		rect(3,-5,10,3,"51f2ed")
+		rect(-9,12,18,4,"858996")
+		return
 	if id==30:
 		for i in 10:
 			var v=Vector2.from_angle(i*TAU/10)
@@ -74,14 +81,36 @@ func _draw():
 		25,29:
 			draw_circle(Vector2.ZERO,23 if id==25 else 33,Color("ff693d" if id==25 else "20212a"))
 			if id==25:
-				draw_arc(Vector2.ZERO,16,0,PI,24,Color("ffcf78"),4)
+				draw_arc(Vector2.ZERO,22,0,TAU,32,Color("67352c"),2)
+				draw_arc(Vector2(-25,0),24,-1.15,1.15,20,Color("7d3928"),2)
+				draw_arc(Vector2(24,0),18,2,4.3,20,Color("7d3928"),2)
+				draw_line(Vector2(-21,-7),Vector2(21,7),Color("7d3928"),2)
+				draw_arc(Vector2.ZERO,17,3.8,5.1,14,Color("ffba7d"),3)
 			else:
-				draw_circle(Vector2.ZERO,20,Color("707885"))
-				draw_circle(Vector2.ZERO,12,Color("292935"))
+				for i in 20:
+					var v=Vector2.from_angle(i*PI/10)
+					draw_line(v*28,v*33,Color("393843"),5)
+				draw_circle(Vector2.ZERO,22,Color("a3acb9"))
+				draw_circle(Vector2.ZERO,19,Color("484b56"))
+				for i in 6:
+					var v=Vector2.from_angle(i*PI/3)
+					draw_line(v*6,v*20,Color("99a1b0"),5)
+				draw_circle(Vector2.ZERO,8,Color("c2cad5"))
+				draw_circle(Vector2.ZERO,4,Color("3b3e4c"))
 		26:
-			rect(-27,-40,54,80,"b54e3b")
-			for y in [-35,-12,8,29]: rect(-27,y,54,5,"606979")
-			rect(-7,-6,14,12,"ffbd5b")
+			rect(-27,-40,54,80,"48292e")
+			rect(-25,-38,50,76,"973b32")
+			rect(-20,-38,32,76,"ca5040")
+			rect(-16,-38,4,76,"ea7453")
+			for y in [-39,-20,15,34]:
+				rect(-27,y,54,6,"383946")
+				rect(-26,y,52,4,"777987")
+				rect(-21,y,33,2,"c0c4c6")
+			for y in range(-12,13):
+				var w=13-abs(y)
+				rect(-w,y,2*w,1,"ffcc50")
+			rect(-2,-7,4,9,"30252c")
+			rect(-2,4,4,3,"30252c")
 		27:
 			rect(-45,-7,90,14,wood)
 			rect(-45,-7,90,4,light)

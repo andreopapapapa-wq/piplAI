@@ -1,6 +1,6 @@
 extends Node2D
 
-const TOOLS = ["Тянуть","Манекен","Ящик","Груз","Пистолет","Дробовик","Удалить","Сброс","Винтовка","Автомат","Импульс","Лазер","Лечение","Стазис","Полёт","Масса","Токсин","Очистка","Стол","Стул","Табурет","Шкаф","Кровать","Диван","Тыква","Мяч","Бочка","Доска","Бутылка","Колесо","Взрыв"]
+const TOOLS = ["Тянуть","Манекен","Ящик","Груз","Пистолет","Дробовик","Удалить","Сброс","Винтовка","Автомат","Импульс","Лазер","Лечение","Стазис","Полёт","Масса","Токсин","Очистка","Стол","Стул","Табурет","Шкаф","Кровать","Диван","Тыква","Мяч","Бочка","Доска","Бутылка","Колесо","Взрыв","Робот"]
 const PORT = Vector2(220,295)
 var mode = 0
 var world = Node2D.new()
@@ -17,7 +17,7 @@ const Art = preload("res://art.gd")
 
 const Item = preload("res://items.gd")
 const CATEGORIES = ["База","Оружие","Шприцы","Мебель","Вещи"]
-const PAGES = [[0,1,2,3,30,7],[4,5,8,9,10,11],[12,13,14,15,16,17],[18,19,20,21,22,23],[24,25,26,27,28,29]]
+const PAGES = [[31,1,2,3,30,7],[4,5,8,9,10,11],[12,13,14,15,16,17],[18,19,20,21,22,23],[24,25,26,27,28,29]]
 const EFFECTS = ["Лечит повреждения","Фиксирует позу","Нулевая тяжесть","Увеличивает вес","Наносит урон","Снимает эффекты"]
 const WEAPONS = [4,5,8,9,10,11]
 var page = 0
@@ -266,10 +266,12 @@ func block(root,p,size,weight,tint):
 		b.add_to_group("mobile")
 	return b
 
-func limb(root,p,size,parent=null,pivot=null):
+const Figure=preload("res://figure.gd")
+func limb(root,p,size,part,side,parent=null,pivot=null,angle=0.0):
 	var b = block(root,p,size,size.x*size.y/1000.0,"53d8ca" if parent else "5096ed")
+	b.rotation=angle
 	b.get_child(1).hide()
-	b.add_child(Art.new("head" if int(size.x) in [32,38] else "part",size))
+	b.add_child(Figure.new(part,side,mode==31))
 	b.set_meta("hp",100)
 	b.contact_monitor = true
 	b.max_contacts_reported = 3
@@ -280,13 +282,22 @@ func limb(root,p,size,parent=null,pivot=null):
 		pin.position = pivot
 		pin.node_a = pin.get_path_to(parent)
 		pin.node_b = pin.get_path_to(b)
-		pin.angular_limit_lower = -1.1
-		pin.angular_limit_upper = 1.1
-		pin.angular_limit_enabled = true
+		pin.angular_limit_lower = -0.015
+		pin.angular_limit_upper = 0.015
+		pin.angular_limit_enabled = false
 		b.set_meta("pin",pin)
 	return b
 
 func wake(b):
+	if not is_instance_valid(b) or not b.is_inside_tree(): return
+	if b.has_meta("hp") and not b.get_parent().has_meta("loose"):
+		b.get_parent().set_meta("loose",true)
+		for joint in b.get_parent().get_children():
+			if joint is RigidBody2D: joint.lock_rotation=false
+			if joint is PinJoint2D:
+				joint.angular_limit_lower=-1.1
+				joint.angular_limit_upper=1.1
+				joint.angular_limit_enabled=true
 	if b.freeze:
 		for part in b.get_parent().get_children():
 			if part is RigidBody2D: part.freeze = false
@@ -294,18 +305,37 @@ func wake(b):
 func doll(p):
 	var root = Node2D.new()
 	world.add_child(root)
-	var chest = limb(root,p,Vector2(48,72))
-	limb(root,p+Vector2(0,-59),Vector2(38,40),chest,p+Vector2(0,-37))
-	for s in [-1,1]:
-		var leg = limb(root,p+Vector2(13*s,58),Vector2(21,40),chest,p+Vector2(13*s,37))
-		limb(root,p+Vector2(13*s,101),Vector2(20,42),leg,p+Vector2(13*s,79))
-		var arm = limb(root,p+Vector2(36*s,-12),Vector2(17,40),chest,p+Vector2(30*s,-29))
-		limb(root,p+Vector2(36*s,31),Vector2(16,40),arm,p+Vector2(36*s,9))
+	var face=1 if p.x<740 else -1
+	var chest=limb(root,p,Vector2(32,70),"torso",face)
+	limb(root,p+Vector2(2*face,-56),Vector2(34,36),"skull",face,chest,p+Vector2(0,-36))
+	for side in [-1,1]:
+		var offset=side*face
+		var thigh=limb(root,p+Vector2(offset*10,52),Vector2(17,44),"thigh",face,chest,p+Vector2(offset*6,33),-offset*0.17)
+		var calf=limb(root,p+Vector2(offset*15,97),Vector2(15,48),"shin",face,thigh,p+Vector2(offset*14,74),-offset*0.05)
+		var sole=CollisionShape2D.new()
+		sole.shape=RectangleShape2D.new()
+		sole.shape.size=Vector2(22,6)
+		sole.position=Vector2(face*5,21)
+		calf.add_child(sole)
+		var arm=limb(root,p+Vector2(-offset*13,-9),Vector2(15,39),"upper",face,chest,p+Vector2(-offset*10,-26),offset*0.16)
+		var hand=limb(root,p+Vector2(-offset*15,29),Vector2(13,40),"lower",face,arm,p+Vector2(-offset*15,10),-offset*0.14)
+		for piece in [thigh,calf,arm,hand]:
+			piece.z_index=-1 if side<0 else 1
+			if side<0: piece.get_child(2).self_modulate=Color("abb2c4")
+	for a in root.get_children():
+		if a is RigidBody2D:
+			for b in root.get_children():
+				if b is RigidBody2D and a!=b: a.add_collision_exception_with(b)
+			a.lock_rotation=true
+			a.angular_damp=3.0
+			a.physics_material_override=PhysicsMaterial.new()
+			a.physics_material_override.friction=1.0
 
 func impact(other,b):
 	var v = b.linear_velocity
 	if other is RigidBody2D:
 		v -= other.linear_velocity
+	if v.length()>330: wake.call_deferred(b)
 	if v.length() > 610:
 		damage(b,int((v.length()-610)*0.1))
 
@@ -364,20 +394,20 @@ func act(p):
 	if mode in WEAPONS:
 		shoot(p)
 	elif mode==30: explode(p)
-	elif mode>=18: spawn_item(p)
-	elif mode in [1,2,3]:
+	elif mode>=18 and mode<30: spawn_item(p)
+	elif mode in [1,2,3,31]:
 		var count = get_tree().get_node_count_in_group("mobile")
-		if count + (10 if mode == 1 else 1) > 80:
+		if count + (10 if mode in [1,31] else 1) > 80:
 			status.text = "Лимит физики • Удали лишние предметы"
 			return
 		var q = PhysicsShapeQueryParameters2D.new()
 		q.shape = RectangleShape2D.new()
-		q.shape.size = Vector2(94,206) if mode == 1 else Vector2(84,84)
-		q.transform = Transform2D(0,p+Vector2(0,21) if mode == 1 else p)
+		q.shape.size = Vector2(94,206) if mode in [1,31] else Vector2(84,84)
+		q.transform = Transform2D(0,p+Vector2(0,21) if mode in [1,31] else p)
 		if space.intersect_shape(q,1):
 			status.text = "Здесь мало места"
 			return
-		if mode == 1: doll(p)
+		if mode in [1,31]: doll(p)
 		elif mode == 2: block(world,p,Vector2(82,82),3,"ffbf61")
 		else: block(world,p,Vector2(54,54),18,"ee794d")
 	else:

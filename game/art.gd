@@ -80,29 +80,13 @@ func _draw():
 			var dark="503323" if wood else "30333e"
 			box(-h,-h,h*2,h*2,dark)
 			for i in 5: box(-h+5+i*(dims.x-10)/5,-h+5,(dims.x-10)/5-2,dims.y-10,"95623c" if wood else "59616c")
+			if wood:
+				for i in 5:
+					for j in 3: box(-h+7+i*14+j*3,-h+8+(j*17+i*11)%34,2,20,"71442d")
 			for i in [-1,1]:
 				box(-h+2,i*(h-5)-3,dims.x-4,6,edge)
 				if wood: beam(-h+6,i*(h-7),h-6,-i*(h-7),edge,6)
 				for j in [-1,1]: draw_circle(Vector2(i,j)*(h-6),2,dark)
-		"part","head":
-			var w=dims.x/2
-			var h=dims.y/2
-			box(-w+3,-h-2,w*2-6,h*2+4,"686873")
-			box(-w,-h+1,w*2,h*2-2,"82828e")
-			box(-w+2,-h+3,w*2-4,h*2-6,"c0c0cb")
-			box(-w+4,-h,w*2-8,h*2-4,"e1e1e8")
-			box(-w+4,-h,w*2-8,3,"fafaff")
-			if kind=="head":
-				box(w-10,-7,4,7,"787885")
-				box(w-10,-7,3,2,"a7a7b2")
-				box(-w+5,h-3,w*2-10,3,"b7b7c1")
-			else:
-				draw_circle(Vector2(0,-h+6),3,Color("b1b1bd"))
-		"table","seat":
-			box(-dims.x/2,-6,dims.x,12,"57372b")
-			box(-dims.x/2+2,-5,dims.x-4,7,"a36940")
-			box(-dims.x/2+2,-5,dims.x-4,2,"dda575")
-
 func room():
 	box(0,0,1280,720,"303039")
 	for x in range(200,1280,110):

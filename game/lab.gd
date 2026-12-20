@@ -309,16 +309,16 @@ func doll(p):
 	var chest=limb(root,p,Vector2(32,70),"torso",face)
 	limb(root,p+Vector2(2*face,-56),Vector2(34,36),"skull",face,chest,p+Vector2(0,-36))
 	for side in [-1,1]:
-		var offset=side*face
-		var thigh=limb(root,p+Vector2(offset*10,52),Vector2(17,44),"thigh",face,chest,p+Vector2(offset*6,33),-offset*0.17)
-		var calf=limb(root,p+Vector2(offset*15,97),Vector2(15,48),"shin",face,thigh,p+Vector2(offset*14,74),-offset*0.05)
+		var offset=face
+		var thigh=limb(root,p+Vector2(0,52),Vector2(17,44),"thigh",face,chest,p+Vector2(0,33),0.0)
+		var calf=limb(root,p+Vector2(0,97),Vector2(15,48),"shin",face,thigh,p+Vector2(0,74),0.0)
 		var sole=CollisionShape2D.new()
 		sole.shape=RectangleShape2D.new()
 		sole.shape.size=Vector2(22,6)
 		sole.position=Vector2(face*5,21)
 		calf.add_child(sole)
-		var arm=limb(root,p+Vector2(-offset*13,-9),Vector2(15,39),"upper",face,chest,p+Vector2(-offset*10,-26),offset*0.16)
-		var hand=limb(root,p+Vector2(-offset*15,29),Vector2(13,40),"lower",face,arm,p+Vector2(-offset*15,10),-offset*0.14)
+		var arm=limb(root,p+Vector2(-offset*2,-9),Vector2(15,39),"upper",face,chest,p+Vector2(-offset*3,-26),-offset*0.05)
+		var hand=limb(root,p+Vector2(offset*2,29),Vector2(13,40),"lower",face,arm,p+Vector2(-offset,10),-offset*0.14)
 		for piece in [thigh,calf,arm,hand]:
 			piece.z_index=-1 if side<0 else 1
 			if side<0: piece.get_child(2).self_modulate=Color("abb2c4")

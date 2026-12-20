@@ -72,6 +72,10 @@ func test():
 	for i in 150: await physics_frame
 	var body=lab.world.get_child(0).get_child(0)
 	ok=ok and body.position.is_finite() and abs(body.position.y-550)<8 and body.lock_rotation
+	var shins=[]
+	for piece in body.get_parent().get_children():
+		if piece is RigidBody2D and piece.get_child(2).part=="shin": shins.append(piece.position)
+	ok=ok and shins.size()==2 and shins[0].distance_to(shins[1])<1.0
 	lab.explode(body.position)
 	ok=ok and not body.lock_rotation
 	print("Smoke test: ",ok)

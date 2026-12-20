@@ -1,30 +1,36 @@
 name: Android APK
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['game/**', '.github/workflows/android.yml']
 permissions:
   contents: read
 jobs:
   build:
-    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner
-    runs-on: [self-hosted, linux, unity-android]
-    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    container: barichello/godot-ci:4.4.1
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Build with local Unity
-        env:
-          UNITY_EDITOR: ${{ vars.UNITY_EDITOR }}
+      - name: Test and export
+        working-directory: game
+        shell: bash
         run: |
-          test -x "$UNITY_EDITOR"
-          "$UNITY_EDITOR" -batchmode -nographics -quit -projectPath "$GITHUB_WORKSPACE" -buildTarget Android -executeMethod WorkshopBuild.Build -logFile -
-      - name: Check both ARM architectures
-        run: |
-          unzip -Z1 Build/Workshop.apk > "$RUNNER_TEMP/files"
+          set -eo pipefail
+          export HOME=/root
+          godot --headless --import
+          timeout 45 godot --headless --script smoke.gd | tee /tmp/test.log
+          grep -q 'Smoke test: true' /tmp/test.log
+          godot --headless --export-debug Android ../PiplLab.apk
+          unzip -Z1 ../PiplLab.apk > /tmp/entries
           for abi in armeabi-v7a arm64-v8a; do
-            grep -Fx "lib/$abi/libil2cpp.so" "$RUNNER_TEMP/files"
+            grep -Fx "lib/$abi/libgodot_android.so" /tmp/entries
           done
       - uses: actions/upload-artifact@v4
         with:
-          name: Workshop-Android
-          path: Build/Workshop.apk
+          name: PiplLab-Android
+          path: PiplLab.apk
           if-no-files-found: error

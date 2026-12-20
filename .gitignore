@@ -1,9 +1,3 @@
-Library/
-Temp/
-Logs/
-UserSettings/
-Build/
-Obj/
-*.csproj
-*.sln
+.godot/
+*.apk
 *.keystore

@@ -86,7 +86,7 @@ func sample(p,motion,speed):
 	var target=null
 	for hit in get_world_2d().direct_space_state.intersect_point(q,16):
 		var b=hit.collider
-		if not b.has_meta("hp") or b.get_child(2).robot: continue
+		if not b.has_meta("hp") or b.get_child(2).robot or b.get_child(2).charred: continue
 		if target==null or b.z_index>target.z_index: target=b
 	if not is_instance_valid(contact): contact=null
 	if contact!=null and depth>0 and motion.dot(inward)>0.01 and absf(motion.normalized().dot(inward))>0.72:

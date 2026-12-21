@@ -5,8 +5,8 @@ var clouds=[]
 func _ready():
 	for i in 48:
 		sparks.append(Vector2.from_angle(randf()*TAU)*randf_range(250,1100))
-	for i in 19:
-		clouds.append(Vector2.from_angle(i*2.4)*randf_range(30,120))
+	for i in 45:
+		clouds.append(Vector2.from_angle(i*2.4)*randf_range(28,153))
 
 func _process(dt):
 	age+=dt
@@ -14,22 +14,29 @@ func _process(dt):
 	else: queue_redraw()
 
 func _draw():
-	var flash=maxf(0,1-age*2.3)
-	var rise=Vector2.UP*age*110
-	var reach=1-exp(-age*8)
-	for v in clouds:
-		var pos=v*reach+rise
-		draw_circle(pos,22+age*32,Color(0.13,0.12,0.14,0.7*(1-age/1.16)))
+	var tex=preload("res://fire.gd").texture()
+	var flash=pow(maxf(0,1-age*1.52),1.45)
+	var reach=1-exp(-age*10)
+	var rise=Vector2.UP*age*145
+	for i in clouds.size():
+		var v=clouds[i]
+		var p=v*reach+rise*(0.6+i%5*0.19)
+		var r=42+age*38
+		draw_texture_rect(tex,Rect2(p-Vector2.ONE*r,Vector2.ONE*r*2),false,Color(0.10,0.085,0.09,0.72*(1-age/1.16)))
 	if flash>0:
-		draw_arc(Vector2.ZERO,250*reach,0,TAU,80,Color(1,0.85,0.57,flash*0.65),2+flash*4)
-		for i in range(10,0,-1):
-			draw_circle(Vector2.ZERO,i*21,Color(1,0.33,0.04,flash*0.065))
-		for v in clouds:
-			var p=v*reach+rise*0.6
-			draw_circle(p,flash*46,Color(1,0.24,0.025,flash))
-			draw_circle(p*0.88,flash*34,Color(1,0.68,0.07,flash))
-			draw_circle(p*0.72,flash*25,Color(1,0.96,0.66,flash))
-		draw_circle(Vector2.ZERO,flash*58,Color("ffffd6"))
+		draw_texture_rect(tex,Rect2(-290,-290,580,580),false,Color(1,0.24,0.08,flash))
+		for i in clouds.size():
+			var v=clouds[i]
+			var p=v*reach+rise*(0.45+i%5*0.24)
+			var r=Vector2(45,59)*(0.35+flash)
+			draw_texture_rect(tex,Rect2(p-r,r*2),false,Color(1,0.24,0.04,flash))
+			for j in 4:
+				var pos=p+Vector2(sin(i+j*3+age*15)*15,-j*8)
+				var sz=Vector2(26,39)*(1.3-j*0.22)*flash
+				draw_texture_rect(tex,Rect2(pos-sz,sz*2),false,Color(1,0.78-j*0.15,0.33-j*0.08,flash))
+		for i in 4:
+			var size=Vector2(186,142)*flash
+			draw_texture_rect(tex,Rect2(rise*0.6-size,size*2),false,Color(1,0.96,0.83,flash))
 	if age<0.7:
 		for v in sparks:
 			var p=v*age*(1-age*0.65)+Vector2.DOWN*age*age*440

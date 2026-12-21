@@ -1,6 +1,6 @@
 extends Node2D
 
-const TOOLS = ["Тянуть","Манекен","Ящик","Груз","Пистолет","Дробовик","Удалить","Сброс","Винтовка","Автомат","Импульс","Лазер","Лечение","Стазис","Полёт","Масса","Токсин","Очистка","Стол","Стул","Табурет","Шкаф","Кровать","Диван","Тыква","Мяч","Бочка","Доска","Бутылка","Колесо","Взрыв","Робот","Нож"]
+const TOOLS = ["Тянуть","Манекен","Ящик","Груз","Пистолет","Дробовик","Удалить","Сброс","Винтовка","Автомат","Импульс","Лазер","Лечение","Стазис","Полёт","Масса","Токсин","Очистка","Стол","Стул","Табурет","Шкаф","Кровать","Диван","Тыква","Мяч","Бочка","Доска","Бутылка","Колесо","Взрыв","Робот","Нож","Огонь"]
 
 var mode = 0
 var world = Node2D.new()
@@ -241,7 +241,7 @@ func open_page(index):
 	catalog.open_page(index)
 
 func inject(b):
-	if not b.has_meta("hp"):
+	if not b.has_meta("hp") or b.get_child(2).charred:
 		status.text="Выбери манекен"
 		return
 	wake(b)
@@ -335,6 +335,16 @@ func ignite(b):
 		fuses[b]=0.14
 		b.modulate=Color(2,1.3,0.7)
 
+func burn(piece):
+	if not piece.has_meta("hp"): return
+	var skin=piece.get_child(2)
+	var group=piece.get_parent()
+	if skin.robot or skin.charred or group.has_meta("burning"): return
+	group.set_meta("burning",true)
+	var flame=preload("res://fire.gd").new()
+	flame.lab=self
+	group.add_child(flame)
+
 func explode(p):
 	fx_player.play(30)
 	if effects.get_child_count()>=6: effects.get_child(0).free()
@@ -345,6 +355,7 @@ func explode(p):
 		var delta=b.position-p
 		var strength=1.0-delta.length()/255.0
 		if strength<=0: continue
+		if strength>0.42: burn(b)
 		if b.has_meta("barrel") and strength>0.22:
 			ignite(b)
 			continue
@@ -353,7 +364,7 @@ func explode(p):
 		var direction=(delta.normalized()+Vector2.UP*0.48).normalized()
 		b.apply_central_impulse(direction*strength*minf(740*b.mass,2400))
 		if not b.has_meta("hp"): b.apply_torque_impulse(randf_range(-3800,3800)*strength)
-		damage(b,int(110*strength))
+		damage(b,int(85*strength))
 
 func tick_fuses(dt):
 	for b in fuses.keys():
@@ -420,6 +431,7 @@ func info():
 	if is_instance_valid(gun): status.text=TOOLS[gun.get_meta("weapon")]+"    •    Тяни оружие, коснись цели и нажми ОГОНЬ"
 	if not arm_pair.is_empty(): status.text="Укажи цель перед персонажем и нажми ОГОНЬ"
 	if mode in WEAPONS: status.text+="    •    Коснись свободного места"
+	if mode==33: status.text="Огонь   •   Коснись манекена"
 	if mode==32: status.text="Нож   •   Вдоль тела — порез  •  Остриём внутрь — укол"
 	if mode==30: status.text+="     •     Коснись поля для взрыва"
 	if mode in range(12,18): status.text += "     •     "+EFFECTS[mode-12]+"  /  Коснись манекена"
@@ -534,7 +546,7 @@ func impact(other,b):
 		damage(b,int((v.length()-610)*0.1))
 
 func damage(b,amount,point=null):
-	if not b.has_meta("hp"): return
+	if not b.has_meta("hp") or b.get_child(2).charred: return
 	var hp = max(0,b.get_meta("hp")-amount)
 	b.set_meta("hp",hp)
 	var skin=b.get_child(2)
@@ -568,7 +580,7 @@ func shoot(p):
 				wake(hit.collider)
 				hit.collider.apply_central_impulse(dir*{4:480,5:160,8:850,9:185,10:1400,11:0}[weapon])
 				damage(hit.collider,{4:40,5:20,8:100,9:14,10:0,11:8}[weapon],end)
-				if hit.collider.has_meta("hp") and not hit.collider.get_child(2).robot and weapon!=10:
+				if hit.collider.has_meta("hp") and not hit.collider.get_child(2).charred and not hit.collider.get_child(2).robot and weapon!=10:
 					var spray=preload("res://hit.gd").new()
 					spray.velocity=dir
 					for j in 5: stains.emit(end,dir.rotated(randf_range(-0.9,0.9))*randf_range(70,300))
@@ -674,6 +686,9 @@ func use_tool(p):
 		if hits.is_empty(): return
 		var b = hits[0].collider
 		if b is RigidBody2D:
+			if mode==33:
+				burn(b)
+				return
 			if mode in range(12,18):
 				inject(b)
 				return

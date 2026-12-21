@@ -39,6 +39,9 @@ func pivot(x,y,r):
 	rect(x-1,y-1,2,2,IVORY)
 
 func _draw():
+	if charred:
+		draw_bones()
+		return
 	if not robot:
 		human()
 		draw_wounds()
@@ -176,35 +179,49 @@ func slash(start,end):
 	slashes.append([to_local(start),to_local(end)])
 	queue_redraw()
 
+var charred=false
+# Bone coordinates are local to the limb, shared by deep wounds and burnt remains.
+const BONES={
+	"skull":[-14,["  +######+  "," +#oooooo#+ ","+#oooooooo#+","##oooooooo#+","+#ooooo###o+"," #ooooo  #o+"," +#oooo  #+ ","  +##oo## o ","    #o# +++ ","    #o+++++ ","    #+   +  ","     #oooo+ ","     +##++  ","     #+     ","     +#     "]],
+	"torso":[-36,["   #+      ","   +#      ","   #+      ","  +#oooo+  "," +#o#  +o+ ","  #+  ++#o ","  #oooo+ + ","  +#    #o ","  #ooooo+  ","  +#     o ","  #oooooo+ ","  +#    +o ","  #ooooo+  ","  +#    +  ","  #oooo+   ","  #+  +    ","  +#       ","  #+       ","  +#       ","  #+       ","  +#       ","  #+       ","  +#+      ","  +#       ","  +#+      ","   #+      ","   +#      "," ++##++    "," #ooooo#+  ","  +#   #o  ","  #+   #+  ","  +#o#o+   ","   +##+    ","    #+     ","    ++     "]],
+	"thigh":[-20,[" ##+ ","+#o#+"," #o+ ","  o+ ","  o+ ","  #+ ","  o+ ","  o+ ","  o+ ","  o+ ","  #+ ","  o+ ","  o+ ","  o+ ","  #+ ","  o+ ","  o+ "," #o+ "," #o#+","+oo#+"," ##+ "]],
+	"shin":[-23,[" #o#+"," +oo+"," #o+ "," +o+ "," +o+ "," +o+ "," +o+ "," +o+ "," +o+ "," +o+ "," +o+ "," +o+ "," +o+ "," +o+ "," +o+ "," +o+ "," +o+ ","  o+ ","  o+ "," #o+ "," #o+ "," +oo+","  +##"]],
+	"upper":[-18,[" +o+ "," #oo+"," #o+ ","  o+ ","  o+ ","  o+ ","  #+ ","  o+ ","  o+ ","  o+ ","  o+ ","  #+ ","  o+ ","  o+ ","  o+ "," +o+ "," #oo+"," +#+ "]],
+	"lower":[-20,[" +o+ "," #oo+"," +o+ "," + o "," + o "," + o "," + o "," + o "," + o "," + o "," + o "," + o "," + o "," + o "," + o "," +o+ "," #o+ "," +o+ "," +oo+"," +o+ ","  ++ "]]
+}
+
+func draw_bones(center=Vector2.ZERO,radius=-1.0):
+	var data=BONES[part]
+	var palette=["211717","663e2e","a36a44"] if charred else ["856853","b9a082","ead7ad"]
+	var rows=data[1]
+	for y in rows.size():
+		var row=rows[y]
+		var py=data[0]+y*2
+		if radius>0 and absf(py+1-center.y)>radius: continue
+		for x in row.length():
+			var index="+#o".find(row[x])
+			if index<0: continue
+			var px=x*2-row.length()
+			if radius>0 and Vector2(px+1,py+1).distance_to(center)>radius-1: continue
+			rect(px,py,2,2,palette[index])
+	if charred and part=="shin":
+		rect(0,20,13,3,"67412e")
+		rect(9,21,6,2,"a36a44")
+
 func draw_wounds():
 	for line in slashes:
 		draw_line(line[0],line[1],Color("86132a"),3.5)
 		draw_line(line[0],line[1],Color("3c0c17"),1.5)
 	for wound in wounds:
-		var p=wound.pos
 		var deep=wound.depth>=0.76
-		var w=6 if part=="torso" or part=="skull" else 4
-		var r=w+3 if deep else 2+int(wound.depth*4)
-		draw_set_transform(p,0)
-		for y in range(-r,r+1,2):
+		var r=8 if deep else 2+int(wound.depth*4)
+		var limits={"torso":Vector2(12,34),"skull":Vector2(12,12),"thigh":Vector2(6,19),"shin":Vector2(6,18),"upper":Vector2(6,15),"lower":Vector2(6,12)}[part]
+		var p=wound.pos.clamp(-limits+Vector2(2,2),limits-Vector2(2,2))
+		for y in range(-r,r):
+			if absf(p.y+y+0.5)>limits.y: continue
 			var span=maxi(1,int(sqrt(r*r-y*y)))
-			rect(-span,y,span*2,2,"831629")
-			if span>2: rect(-span+2,y,2*span-4,2,"3b101b")
-		rect(-2,-2,5,5,"211c25")
-		rect(-r,0,2,5,"b41021")
-		rect(2,r-2,2,5,"921229")
-		if deep:
-			if part=="torso":
-				rect(-2,-9,4,19,"9d896b")
-				for y in [-7,-2,3]:
-					rect(-7,y,14,3,"d4c2a4")
-					rect(5,y+2,3,2,"afa184")
-			elif part=="skull":
-				rect(-5,-6,10,3,"cebfa6")
-				rect(-6,-3,3,8,"afa184")
-				rect(3,0,3,6,"e0ceb3")
-			else:
-				rect(-2,-8,4,7,"d7c5a5")
-				rect(0,-2,2,3,"d7c5a5")
-				rect(-3,2,4,7,"bfa988")
-		draw_set_transform(Vector2.ZERO,0)
+			var left=maxf(-limits.x,p.x-span)
+			var right=minf(limits.x,p.x+span)
+			rect(left,p.y+y,right-left,1,"831629")
+			if right-left>3: rect(left+1,p.y+y,right-left-2,1,"37141c")
+		if deep: draw_bones(p,r-1)

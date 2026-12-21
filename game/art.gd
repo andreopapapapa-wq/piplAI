@@ -64,6 +64,10 @@ func _draw():
 		"room": room()
 		"icon": icon()
 		"tab": tab()
+		"fire":
+			for i in 3:
+				draw_set_transform(Vector2(0,i*5),0,Vector2.ONE*(1-i*0.26))
+				draw_colored_polygon(PackedVector2Array([Vector2(-5,-23),Vector2(10,-6),Vector2(14,-12),Vector2(18,6),Vector2(10,18),Vector2(-6,21),Vector2(-16,12),Vector2(-17,-6),Vector2(-11,0),Vector2(-4,-10)]),Color(["ec451a","ff9228","fff1a1"][i]))
 		"pumpkin":
 			glow(0,0,66,"ff910d")
 			box(-4,-33,8,15,"77733c")

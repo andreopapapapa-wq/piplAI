@@ -253,5 +253,25 @@ func test():
 	ok=ok and lab.world.get_child_count()==0
 	lab.catalog.clear_scene(1)
 	ok=ok and lab.stains.droplets.is_empty()
+	lab.reset_room()
+	lab.doll(Vector2(640,550))
+	lab.select(33)
+	for i in 3: await physics_frame
+	lab.act(Vector2(640,535))
+	var burnt_actor=lab.world.get_child(0)
+	ok=ok and burnt_actor.has_meta("burning")
+	var before=burnt_actor.get_child_count()
+	lab.act(Vector2(640,535))
+	ok=ok and before==burnt_actor.get_child_count()
+	for i in 325: await physics_frame
+	var bones_count=0
+	for segment in burnt_actor.get_children():
+		if segment is RigidBody2D:
+			bones_count+=1
+			var layer=segment.get_child(2)
+			ok=ok and layer.charred and layer.bleeding==0 and segment.position.is_finite()
+	print("Bones: ",bones_count)
+	ok=ok and bones_count==10 and burnt_actor.get_child_count()==before-1
+	lab.reset_room()
 	print("Smoke test: ",ok)
 	quit(0 if ok else 1)

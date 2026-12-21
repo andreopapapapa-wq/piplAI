@@ -4,8 +4,8 @@ const Art=preload("res://art.gd")
 const Item=preload("res://items.gd")
 const Gun=preload("res://gun.gd")
 const Figure=preload("res://figure.gd")
-const ALL=[1,31,30,4,5,8,9,10,11,32,12,13,14,15,16,17,18,19,20,21,22,23,2,3,26,24,25,29,27,28]
-const PAGES=[ALL,[4,5,8,9,10,11,32],[12,13,14,15,16,17],[18,19,20,21,22,23],[2,3,26,24,25,29,27,28,30]]
+const ALL=[1,31,30,33,4,5,8,9,10,11,32,12,13,14,15,16,17,18,19,20,21,22,23,2,3,26,24,25,29,27,28]
+const PAGES=[ALL,[4,5,8,9,10,11,32],[12,13,14,15,16,17],[18,19,20,21,22,23],[2,3,26,24,25,29,27,28,30,33]]
 const TITLES=["Все","Оружие","Шприцы","Мебель","Вещи"]
 var lab
 var tabs=[]
@@ -135,7 +135,9 @@ func init(scene):
 
 func make_icon(id):
 	var icon
-	if id==32:
+	if id==33:
+		icon=Art.new("fire")
+	elif id==32:
 		icon=Node2D.new()
 		var blade=preload("res://blade.gd").new()
 		blade.rotation=-0.75

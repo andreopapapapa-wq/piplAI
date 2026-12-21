@@ -45,6 +45,9 @@ func limit_joint():
 		rotation=proximal.rotation+bound
 	var correction=pivot-to_global(anchor_b)
 	if correction.length_squared()>0.25:
+		if correction.length_squared()>4.0:
+			var hit=move_and_collide(correction,true,0.01)
+			if hit: correction=hit.get_travel()
 		position+=correction
 
 # Project the assembled pose as a unit so correcting a knee cannot detach a foot.
@@ -70,3 +73,4 @@ var previous_angle=0.0
 
 var resting=false
 var rest_pose=Transform2D.IDENTITY
+var upright=Vector2.ZERO

@@ -343,5 +343,35 @@ func test():
 	lab.wake(settled[0])
 	ok=ok and not settled[0].resting
 	lab.reset_room()
+	lab.select(19)
+	lab.spawn_item(Vector2(500,415))
+	for i in 55: await physics_frame
+	ok=ok and get_node_count_in_group("boards")==0 and lab.world.get_child_count()==1
+	lab.reset_room()
+	lab.select(32)
+	lab.knife.begin(Vector2(550,360))
+	lab.knife.drop_blade()
+	var dropped20=lab.world.get_child(0)
+	ok=ok and dropped20 is RigidBody2D
+	lab.doll(Vector2(575,550))
+	var patient20=lab.world.get_child(1).get_meta("segments")
+	var touch20=false
+	for i in 55:
+		await physics_frame
+		if dropped20 in patient20[1].get_colliding_bodies(): touch20=true
+	print("Blade contact: ",touch20)
+	ok=ok and touch20
+	lab.reset_room()
+	lab.select(1)
+	lab.doll(Vector2(650,550))
+	var injured20=lab.world.get_child(0).get_meta("segments")
+	lab.damage(injured20[0],35)
+	var bent20=0.0
+	for i in 220:
+		await physics_frame
+		if i<40: bent20=maxf(bent20,absf(injured20[0].rotation))
+	print("Bend and stand: ",bent20," ",injured20[0].lock_rotation)
+	ok=ok and bent20>0.15 and injured20[0].lock_rotation
+	lab.reset_room()
 	print("Smoke test: ",ok)
 	quit(0 if ok else 1)

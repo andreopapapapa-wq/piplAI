@@ -252,6 +252,7 @@ func inject(b):
 			12:
 				part.set_meta("hp",100)
 				part.get_child(2).heal()
+				b.get_parent().pain=0.0
 				part.get_child(2).modulate=Color.WHITE
 			13: part.freeze=true
 			14:
@@ -476,6 +477,7 @@ func block(root,p,size,weight,tint,segment=false,furniture=false):
 		b.add_child(Art.new("crate" if tint=="ffbf61" else "steel",size))
 	if weight:
 		b.mass = weight
+		b.continuous_cd=RigidBody2D.CCD_MODE_CAST_SHAPE
 		b.add_to_group("mobile")
 	return b
 
@@ -507,6 +509,7 @@ func limb(root,p,size,part,side,parent=null,pivot=null,angle=0.0):
 func wake(b):
 	if not is_instance_valid(b) or not b.is_inside_tree(): return
 	if b.has_meta("hp"):
+		b.get_parent().interrupt()
 		for segment in b.get_parent().get_meta("segments"):
 			segment.still_time=0.0
 			segment.resting=false
@@ -521,7 +524,7 @@ func wake(b):
 
 func doll(p):
 	p.y=minf(p.y,551.0)
-	var root = Node2D.new()
+	var root = preload("res://recovery.gd").new()
 	world.add_child(root)
 	var face=1 if p.x<(arena_width+200)/2 else -1
 	root.add_to_group("actors")
@@ -547,6 +550,7 @@ func doll(p):
 			for b in root.get_children():
 				if b is RigidBody2D and a!=b: a.add_collision_exception_with(b)
 			segments.append(a)
+			a.upright=a.position-p
 			a.continuous_cd=RigidBody2D.CCD_MODE_CAST_SHAPE
 			for shape in a.get_children():
 				if shape is CollisionShape2D: a.colliders.append(shape)
@@ -561,10 +565,10 @@ func impact(other,b):
 		v -= other.linear_velocity
 	if v.length()>330: wake.call_deferred(b)
 	if v.length() > 610:
-		damage(b,int((v.length()-610)*0.1),null,"impact")
+		damage.call_deferred(b,int((v.length()-610)*0.1),null,"impact")
 
 func damage(b,amount,point=null,kind="cut"):
-	if not b.has_meta("hp") or b.get_child(2).charred: return
+	if not is_instance_valid(b) or not b.has_meta("hp") or b.get_child(2).charred: return
 	var hp = max(0,b.get_meta("hp")-amount)
 	b.set_meta("hp",hp)
 	var skin=b.get_child(2)
@@ -572,6 +576,9 @@ func damage(b,amount,point=null,kind="cut"):
 		skin.modulate=Color("ae232b").lerp(Color.WHITE,hp/100.0)
 	elif amount>0:
 		skin.injure(b.position if point==null else point,amount,hp,kind)
+		if not b.freeze and not b.get_parent().has_meta("burning"):
+			wake(b)
+			b.get_parent().hurt(amount)
 	if hp == 0 and b.has_meta("pin"):
 		if not skin.robot:
 			var other=b.proximal
@@ -731,6 +738,7 @@ func use_tool(p):
 
 func support_pose(actor,dt):
 	var pieces=actor.get_meta("segments")
+	actor.update_pose(dt,pieces,held)
 	# Parents precede children. A broken joint starts an independent island.
 	for piece in pieces:
 		piece.component=piece.proximal.component if piece.has_meta("pin") else piece
@@ -754,7 +762,7 @@ func support_pose(actor,dt):
 	for piece in pieces:
 		if piece!=piece.component: continue
 		var supported=piece.lock_rotation or piece.position.y>622
-		if supported and piece.grounded and piece.peak_speed<4.0 and not (is_instance_valid(held) and held.get_parent()==actor):
+		if not actor.rising and actor.pain<=0 and supported and piece.grounded and piece.peak_speed<4.0 and not (is_instance_valid(held) and held.get_parent()==actor):
 			piece.still_time+=dt
 		else: piece.still_time=0
 	for piece in pieces:
@@ -792,7 +800,7 @@ func _physics_process(dt):
 		act(taps.pop_front())
 	if knife.active:
 		knife.step(cursor,dt)
-		if not down: knife.stop()
+		if not down: knife.drop_blade()
 	if is_instance_valid(gun):
 		if held==gun and arm_pair.is_empty():
 			gun.position=cursor.clamp(Vector2(265,65),Vector2(arena_width-65,609))

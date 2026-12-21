@@ -19,7 +19,7 @@ func _integrate_forces(state):
 		var offset=state.get_contact_local_position(i)-state.transform.origin
 		var incoming=previous_velocity+offset.orthogonal()*spin
 		var speed=(state.get_contact_collider_velocity_at_position(i)-incoming).dot(normal)
-		var threshold={18:690,19:520,20:570}[kind]
+		var threshold={18:940,19:785,20:845}[kind]
 		if speed<threshold: continue
 		broken=true
 		shatter.call_deferred()

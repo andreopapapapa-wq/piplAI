@@ -1,6 +1,14 @@
 extends RigidBody2D
 
 func _integrate_forces(state):
+	if resting:
+		if state.linear_velocity.length()<120 and absf(state.angular_velocity)<3:
+			state.transform=rest_pose
+			state.linear_velocity=Vector2.ZERO
+			state.angular_velocity=0
+			return
+		resting=false
+		component.still_time=0
 	if lock_rotation: return
 	state.angular_velocity=clampf(state.angular_velocity,-5.5,5.5)
 	state.linear_velocity=state.linear_velocity.limit_length(1050)
@@ -26,7 +34,7 @@ func bind_joint(parent,point,minimum,maximum):
 	add_to_group("articulated")
 
 func limit_joint():
-	if lock_rotation or freeze or not has_meta("pin"): return
+	if resting or sleeping or lock_rotation or freeze or not has_meta("pin"): return
 	var delta=angle_difference(proximal.rotation,rotation)
 	var bound=clampf(delta,lower,upper)
 	var relative=angular_velocity-proximal.angular_velocity
@@ -54,3 +62,11 @@ func floor_depth(floor_y):
 
 var component
 var lift=0.0
+var still_time=0.0
+var grounded=false
+var peak_speed=0.0
+var previous=Vector2.INF
+var previous_angle=0.0
+
+var resting=false
+var rest_pose=Transform2D.IDENTITY

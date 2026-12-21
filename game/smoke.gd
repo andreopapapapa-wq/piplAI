@@ -314,5 +314,34 @@ func test():
 	lab.damage(check_head,100)
 	ok=ok and check_skin.wounds[-1].kind=="tear" and check_head.get_child(2).wounds[-1].kind=="tear"
 	lab.reset_room()
+	lab.select(19)
+	lab.spawn_item(Vector2(500,600))
+	for i in 45: await physics_frame
+	ok=ok and get_node_count_in_group("boards")==0
+	lab.reset_room()
+	lab.select(19)
+	lab.spawn_item(Vector2(500,480))
+	var thrown=lab.world.get_child(0)
+	lab.doll(Vector2(720,550))
+	lab.select(0)
+	lab.held=thrown
+	lab.down=true
+	lab.cursor=Vector2(1050,480)
+	for i in 30: await physics_frame
+	print("Chair fragments: ",get_node_count_in_group("boards"))
+	ok=ok and get_node_count_in_group("boards")==4
+	lab.down=false
+	lab.reset_room()
+	lab.doll(Vector2(600,550))
+	var settled=lab.world.get_child(0).get_meta("segments")
+	for i in 120: await physics_frame
+	var poses=[]
+	for limb19 in settled: poses.append(limb19.transform)
+	for i in 30: await physics_frame
+	for i in settled.size():
+		ok=ok and settled[i].transform.is_equal_approx(poses[i])
+	lab.wake(settled[0])
+	ok=ok and not settled[0].resting
+	lab.reset_room()
 	print("Smoke test: ",ok)
 	quit(0 if ok else 1)

@@ -269,6 +269,10 @@ func set_fps(fps):
 	drawer.hide()
 
 func set_gravity(strength):
+	for actor in get_tree().get_nodes_in_group("actors"):
+		for segment in actor.get_meta("segments"):
+			segment.resting=false
+			segment.still_time=0.0
 	PhysicsServer2D.area_set_param(get_world_2d().space,PhysicsServer2D.AREA_PARAM_GRAVITY,strength)
 	for b in get_tree().get_nodes_in_group("mobile"): b.sleeping=false
 	drawer.hide()

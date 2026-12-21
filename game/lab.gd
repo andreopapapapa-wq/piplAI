@@ -284,10 +284,11 @@ func spawn_item(p):
 	if get_tree().get_node_count_in_group("mobile")>=80 or get_world_2d().direct_space_state.intersect_shape(q,1):
 		status.text="Нет места или достигнут лимит"
 		return
-	var b=block(world,p,size,[8,4,3,19,11,14,1,1,10,2,0.5,4][mode-18],"00000000")
+	var b=block(world,p,size,[8,4,3,19,11,14,1,1,10,2,0.5,4][mode-18],"00000000",false,mode in [18,19,20])
 	if mode in [18,19,20,21,22,23]: b.angular_damp=3.0
 	if mode==26: b.set_meta("barrel",true)
 	if mode in [18,19,20]:
+		b.setup(self,mode)
 		var top=0 if mode==19 else -size.y/2
 		b.get_child(0).shape.size=Vector2(size.x,10)
 		b.get_child(0).position.y=top+5
@@ -454,8 +455,11 @@ func reset_room():
 	hide_lines()
 	select(0)
 
-func block(root,p,size,weight,tint,segment=false):
-	var b = Segment.new() if segment else (RigidBody2D.new() if weight else StaticBody2D.new())
+func block(root,p,size,weight,tint,segment=false,furniture=false):
+	var b
+	if furniture: b=Furniture.new()
+	elif segment: b=Segment.new()
+	else: b=RigidBody2D.new() if weight else StaticBody2D.new()
 	root.add_child(b)
 	b.position = p
 	var shape = CollisionShape2D.new()
@@ -475,6 +479,7 @@ func block(root,p,size,weight,tint,segment=false):
 		b.add_to_group("mobile")
 	return b
 
+const Furniture=preload("res://furniture.gd")
 const Figure=preload("res://figure.gd")
 func limb(root,p,size,part,side,parent=null,pivot=null,angle=0.0):
 	var b = block(root,p,size,size.x*size.y/1000.0,"53d8ca" if parent else "5096ed",true)
@@ -501,6 +506,11 @@ func limb(root,p,size,part,side,parent=null,pivot=null,angle=0.0):
 
 func wake(b):
 	if not is_instance_valid(b) or not b.is_inside_tree(): return
+	if b.has_meta("hp"):
+		for segment in b.get_parent().get_meta("segments"):
+			segment.still_time=0.0
+			segment.resting=false
+			segment.sleeping=false
 	if b.has_meta("hp") and not b.get_parent().has_meta("loose"):
 		b.get_parent().set_meta("loose",true)
 		for joint in b.get_parent().get_children():
@@ -719,12 +729,14 @@ func use_tool(p):
 				held = b
 	info()
 
-func support_pose(actor):
+func support_pose(actor,dt):
 	var pieces=actor.get_meta("segments")
 	# Parents precede children. A broken joint starts an independent island.
 	for piece in pieces:
 		piece.component=piece.proximal.component if piece.has_meta("pin") else piece
 		piece.lift=0.0
+		piece.grounded=false
+		piece.peak_speed=0.0
 		piece.component.lift=maxf(piece.component.lift,piece.floor_depth(674.0))
 	for piece in pieces:
 		var depth=piece.component.lift
@@ -732,12 +744,39 @@ func support_pose(actor):
 		piece.position.y-=depth
 		if piece.bottom_y>=673.99 and piece.linear_velocity.y>0:
 			piece.linear_velocity.y=0
+	for piece in pieces:
+		var base=piece.component
+		base.grounded=base.grounded or piece.bottom_y>=673.3
+		var motion=piece.position.distance_to(piece.previous)+20*absf(angle_difference(piece.previous_angle,piece.rotation))
+		base.peak_speed=maxf(base.peak_speed,motion)
+		piece.previous=piece.position
+		piece.previous_angle=piece.rotation
+	for piece in pieces:
+		if piece!=piece.component: continue
+		var supported=piece.lock_rotation or piece.position.y>622
+		if supported and piece.grounded and piece.peak_speed<4.0 and not (is_instance_valid(held) and held.get_parent()==actor):
+			piece.still_time+=dt
+		else: piece.still_time=0
+	for piece in pieces:
+		if piece.component.still_time<0.18: piece.resting=false
+		if piece.resting or piece.sleeping or piece.freeze: continue
+		var base=piece.component
+		if base.still_time>0.18:
+			piece.linear_velocity*=0.68
+			piece.angular_velocity*=0.68
+		if base.still_time>0.75 and base.peak_speed<0.9:
+			piece.rest_pose=piece.transform
+			piece.resting=true
+			piece.linear_velocity=Vector2.ZERO
+			piece.angular_velocity=0
+			piece.sleeping=true
+
 
 
 func _physics_process(dt):
 	for limb_body in get_tree().get_nodes_in_group("articulated"):
 		limb_body.limit_joint()
-	for actor in get_tree().get_nodes_in_group("actors"): support_pose(actor)
+	for actor in get_tree().get_nodes_in_group("actors"): support_pose(actor,dt)
 	for piece in get_tree().get_nodes_in_group("mobile"):
 		if not piece.has_meta("hp"): continue
 		var skin=piece.get_child(2)
@@ -765,4 +804,19 @@ func _physics_process(dt):
 		return
 	if is_instance_valid(held):
 		var diff = cursor.clamp(Vector2(223,25),Vector2(arena_width-40,640))-held.position
+		if held is Furniture:
+			held.apply_central_force((diff*175-held.linear_velocity*20).limit_length(17500)*held.mass)
+			return
 		held.apply_central_force((diff*105-held.linear_velocity*20).limit_length(9000)*held.mass)
+
+func block_detail(board,size,cushion):
+	var h=size*0.5
+	var face=board.get_child(1)
+	face.draw.connect(func():
+		face.draw_rect(Rect2(-h+Vector2.ONE,size-Vector2.ONE*2),Color("a46943"))
+		if size.x>size.y:
+			face.draw_rect(Rect2(-h+Vector2.ONE,Vector2(size.x-2,2)),Color("ecb477"))
+		else:
+			face.draw_rect(Rect2(-h+Vector2.ONE,Vector2(2,size.y-2)),Color("d99a61"))
+		if cushion:
+			face.draw_rect(Rect2(-h+Vector2(9,-5),Vector2(size.x-11,7)),Color("b65545")))

@@ -510,9 +510,13 @@ func wake(b):
 			if part is RigidBody2D: part.freeze = false
 
 func doll(p):
+	p.y=minf(p.y,551.0)
 	var root = Node2D.new()
 	world.add_child(root)
 	var face=1 if p.x<(arena_width+200)/2 else -1
+	root.add_to_group("actors")
+	var segments=[]
+	root.set_meta("segments",segments)
 	var chest=limb(root,p,Vector2(32 if mode==31 else 26,70),"torso",face)
 	limb(root,p+Vector2(0,-56),Vector2(34,36) if mode==31 else Vector2(32,32),"skull",face,chest,p+Vector2(0,-36))
 	for side in [-1,1]:
@@ -520,8 +524,8 @@ func doll(p):
 		var calf=limb(root,p+Vector2(0,97),Vector2(15,48),"shin",face,thigh,p+Vector2(0,74),0.0)
 		var sole=CollisionShape2D.new()
 		sole.shape=RectangleShape2D.new()
-		sole.shape.size=Vector2(22,6)
-		sole.position=Vector2(face*5,21)
+		sole.shape.size=Vector2(25,7)
+		sole.position=Vector2(face*5.5,21.5)
 		calf.add_child(sole)
 		var arm=limb(root,p+Vector2(0,-9),Vector2(15,39),"upper",face,chest,p+Vector2(0,-26),0.0)
 		var hand=limb(root,p+Vector2(0,29),Vector2(13,40),"lower",face,arm,p+Vector2(0,10),0.0)
@@ -532,6 +536,10 @@ func doll(p):
 		if a is RigidBody2D:
 			for b in root.get_children():
 				if b is RigidBody2D and a!=b: a.add_collision_exception_with(b)
+			segments.append(a)
+			a.continuous_cd=RigidBody2D.CCD_MODE_CAST_SHAPE
+			for shape in a.get_children():
+				if shape is CollisionShape2D: a.colliders.append(shape)
 			a.lock_rotation=true
 			a.angular_damp=7.5
 			a.physics_material_override=PhysicsMaterial.new()
@@ -705,9 +713,25 @@ func use_tool(p):
 				held = b
 	info()
 
+func support_pose(actor):
+	var pieces=actor.get_meta("segments")
+	# Parents precede children. A broken joint starts an independent island.
+	for piece in pieces:
+		piece.component=piece.proximal.component if piece.has_meta("pin") else piece
+		piece.lift=0.0
+		piece.component.lift=maxf(piece.component.lift,piece.floor_depth(674.0))
+	for piece in pieces:
+		var depth=piece.component.lift
+		if depth<=0.001: continue
+		piece.position.y-=depth
+		if piece.bottom_y>=673.99 and piece.linear_velocity.y>0:
+			piece.linear_velocity.y=0
+
+
 func _physics_process(dt):
 	for limb_body in get_tree().get_nodes_in_group("articulated"):
 		limb_body.limit_joint()
+	for actor in get_tree().get_nodes_in_group("actors"): support_pose(actor)
 	for piece in get_tree().get_nodes_in_group("mobile"):
 		if not piece.has_meta("hp"): continue
 		var skin=piece.get_child(2)

@@ -273,5 +273,29 @@ func test():
 	print("Bones: ",bones_count)
 	ok=ok and bones_count==10 and burnt_actor.get_child_count()==before-1
 	lab.reset_room()
+	lab.reset_room()
+	lab.doll(Vector2(500,110))
+	var fall_actor=lab.world.get_child(0)
+	var depth=0.0
+	for tick in 240:
+		if tick==65:
+			lab.held=fall_actor.get_child(1)
+			lab.wake(lab.held)
+			lab.cursor=Vector2(520,670)
+		if tick==130:
+			lab.held=null
+			lab.explode(Vector2(480,570))
+		await physics_frame
+		await process_frame
+		for fall_piece in fall_actor.get_children():
+			if fall_piece is RigidBody2D:
+				for box in fall_piece.get_children():
+					if box is CollisionShape2D:
+						var half=box.shape.size*0.5
+						var bottom=box.global_position.y+absf(box.global_transform.x.y)*half.x+absf(box.global_transform.y.y)*half.y
+						depth=maxf(depth,bottom-674)
+	print("Floor penetration: ",depth)
+	ok=ok and depth<0.05
+	lab.reset_room()
 	print("Smoke test: ",ok)
 	quit(0 if ok else 1)

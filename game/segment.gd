@@ -38,3 +38,19 @@ func limit_joint():
 	var correction=pivot-to_global(anchor_b)
 	if correction.length_squared()>0.25:
 		position+=correction
+
+# Project the assembled pose as a unit so correcting a knee cannot detach a foot.
+var colliders=[]
+var bottom_y=0.0
+
+func floor_depth(floor_y):
+	var axis=transform
+	bottom_y=position.y
+	for box in colliders:
+		var half=box.shape.size*0.5
+		var extent=absf(axis.x.y)*half.x+absf(axis.y.y)*half.y
+		bottom_y=maxf(bottom_y,(axis*box.position).y+extent)
+	return bottom_y-floor_y
+
+var component
+var lift=0.0

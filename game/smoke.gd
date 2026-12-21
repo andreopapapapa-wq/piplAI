@@ -297,5 +297,22 @@ func test():
 	print("Floor penetration: ",depth)
 	ok=ok and depth<0.05
 	lab.reset_room()
+	lab.select(1)
+	lab.doll(Vector2(640,350))
+	var check_body=lab.world.get_child(0).get_child(0)
+	var check_skin=check_body.get_child(2)
+	lab.damage(check_body,15,check_body.position,"impact")
+	ok=ok and check_skin.bleeding==0
+	check_skin.heal()
+	for offset in [-14,14]:
+		lab.damage(check_body,30,check_body.position+Vector2(7,offset),"shot")
+	check_skin.bleed(0.016,lab.stains)
+	ok=ok and lab.stains.droplets.size()==2
+	check_skin.bleed(6.0,lab.stains)
+	ok=ok and check_skin.bleeding==0
+	var check_head=check_body.get_parent().get_child(1)
+	lab.damage(check_head,100)
+	ok=ok and check_skin.wounds[-1].kind=="tear" and check_head.get_child(2).wounds[-1].kind=="tear"
+	lab.reset_room()
 	print("Smoke test: ",ok)
 	quit(0 if ok else 1)

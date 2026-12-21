@@ -551,9 +551,9 @@ func impact(other,b):
 		v -= other.linear_velocity
 	if v.length()>330: wake.call_deferred(b)
 	if v.length() > 610:
-		damage(b,int((v.length()-610)*0.1))
+		damage(b,int((v.length()-610)*0.1),null,"impact")
 
-func damage(b,amount,point=null):
+func damage(b,amount,point=null,kind="cut"):
 	if not b.has_meta("hp") or b.get_child(2).charred: return
 	var hp = max(0,b.get_meta("hp")-amount)
 	b.set_meta("hp",hp)
@@ -561,8 +561,14 @@ func damage(b,amount,point=null):
 	if skin.robot:
 		skin.modulate=Color("ae232b").lerp(Color.WHITE,hp/100.0)
 	elif amount>0:
-		skin.injure(b.position if point==null else point,amount,hp)
+		skin.injure(b.position if point==null else point,amount,hp,kind)
 	if hp == 0 and b.has_meta("pin"):
+		if not skin.robot:
+			var other=b.proximal
+			var adjacent=other.get_child(2)
+			skin.injure(b.to_global(b.anchor_b),90,0,"tear")
+			if not adjacent.charred:
+				adjacent.injure(other.to_global(b.anchor_a),90,other.get_meta("hp"),"tear")
 		b.get_meta("pin").queue_free()
 		b.remove_meta("pin")
 
@@ -587,7 +593,7 @@ func shoot(p):
 				ignite(hit.collider)
 				wake(hit.collider)
 				hit.collider.apply_central_impulse(dir*{4:480,5:160,8:850,9:185,10:1400,11:0}[weapon])
-				damage(hit.collider,{4:40,5:20,8:100,9:14,10:0,11:8}[weapon],end)
+				damage(hit.collider,{4:40,5:20,8:100,9:14,10:0,11:8}[weapon],end,"shot")
 				if hit.collider.has_meta("hp") and not hit.collider.get_child(2).charred and not hit.collider.get_child(2).robot and weapon!=10:
 					var spray=preload("res://hit.gd").new()
 					spray.velocity=dir
@@ -736,14 +742,7 @@ func _physics_process(dt):
 		if not piece.has_meta("hp"): continue
 		var skin=piece.get_child(2)
 		if skin.bleeding<=0: continue
-		skin.bleeding-=dt
-		skin.drip_time-=dt
-		if skin.drip_time<=0:
-			var wound=skin.wounds[-1]
-			var pressure=wound.depth*clampf(skin.bleeding-0.6,0,1)
-			skin.drip_time=lerpf(0.16,0.036,pressure)
-			var outward=skin.global_transform.x*(1 if wound.pos.x>=0 else -1)
-			stains.emit(skin.to_global(wound.pos),outward*pressure*175+Vector2(randf_range(-14,14),18))
+		skin.bleed(dt,stains)
 	tick_fuses(dt)
 	simulation_time+=dt
 	cooldown=maxf(0,cooldown-dt)

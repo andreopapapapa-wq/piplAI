@@ -151,22 +151,39 @@ func syringe(tint):
 var wounds=[]
 var slashes=[]
 var bleeding=0.0
-var drip_time=0.0
-
-func injure(point,power,health):
+func injure(point,power,health,kind="cut"):
 	var extent=get_parent().get_child(0).shape.size*0.5
 	var p=to_local(point).clamp(-extent+Vector2(3,4),extent-Vector2(3,4))
 	var depth=clampf(power/90.0,0.2,1.0)
-	if health<=25: depth=1
+	if kind=="tear": depth=1.0
 	for i in wounds.size():
 		if wounds[i].pos.distance_to(p)<6:
-			depth=minf(1,depth+wounds[i].depth)
+			var old=wounds[i]
+			depth=minf(1,depth+old.depth)
+			if old.kind=="tear" or (kind=="impact" and old.kind!="impact"): kind=old.kind
 			wounds.remove_at(i)
 			break
 	if wounds.size()>=6: wounds.pop_front()
-	wounds.append({"pos":p.round(),"depth":depth})
-	bleeding=1.2+depth*2
+	var duration=0.0 if kind=="impact" and depth<0.5 else 0.6+depth*4.2
+	wounds.append({"pos":p.round(),"depth":depth,"kind":kind,"left":duration,"next":0.0})
+	bleeding=maxf(bleeding,duration)
 	queue_redraw()
+
+func bleed(dt,stains):
+	bleeding=0.0
+	for w in wounds:
+		if w.left<=0: continue
+		w.left=maxf(0,w.left-dt)
+		bleeding=maxf(bleeding,w.left)
+		if w.left<=0: continue
+		w.next-=dt
+		if w.next>0: continue
+		var flow=w.depth*clampf((w.left-0.35)/2.0,0,1)
+		w.next=lerpf(0.19,0.033,flow)
+		var axis=global_transform.x*(1 if w.pos.x>=0 else -1)
+		if w.kind=="tear": axis=global_transform.y*signf(w.pos.y)
+		var pulse=0.84+0.16*sin(w.left*11)
+		stains.emit(to_global(w.pos),axis*flow*220*pulse+Vector2(randf_range(-13,13),16))
 
 func heal():
 	wounds.clear()
@@ -230,6 +247,9 @@ func draw_wounds():
 			for w in wounds:
 				var d=p-w.pos
 				var level=w.depth*9.5-Vector2(d.x,d.y*1.14).length()
+				if w.kind=="tear": level=9.0-Vector2(d.x*0.56,d.y*1.45).length()
+				elif w.kind=="impact" and w.depth<0.5: level=-0.4-d.length()*0.32
+				elif w.kind=="shot": level=w.depth*8.5-Vector2(d.x*0.8,d.y*1.25).length()
 				score=maxf(score,level)
 				if w.depth>=0.72 and level>1.8: deep=true
 			for line in slashes:

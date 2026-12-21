@@ -739,8 +739,11 @@ func _physics_process(dt):
 		skin.bleeding-=dt
 		skin.drip_time-=dt
 		if skin.drip_time<=0:
-			skin.drip_time=0.14
-			stains.emit(skin.to_global(skin.wounds[-1].pos),Vector2(randf_range(-60,60),20))
+			var wound=skin.wounds[-1]
+			var pressure=wound.depth*clampf(skin.bleeding-0.6,0,1)
+			skin.drip_time=lerpf(0.16,0.036,pressure)
+			var outward=skin.global_transform.x*(1 if wound.pos.x>=0 else -1)
+			stains.emit(skin.to_global(wound.pos),outward*pressure*175+Vector2(randf_range(-14,14),18))
 	tick_fuses(dt)
 	simulation_time+=dt
 	cooldown=maxf(0,cooldown-dt)

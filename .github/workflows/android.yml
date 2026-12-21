@@ -56,3 +56,27 @@ jobs:
           grep -F "package: name='com.piplai.lab.preview${GITHUB_RUN_ID}r${GITHUB_RUN_ATTEMPT}'" manifest.txt
           grep -E "^(sdkVersion|targetSdkVersion|native-code|launchable-activity)" manifest.txt
           sha256sum PiplLab.apk
+
+  publish:
+    needs: verify
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: PiplLab-Android
+      - name: Publish verified Android preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="android-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          sha256sum PiplLab.apk > SHA256SUMS
+          gh release create "$tag" PiplLab.apk SHA256SUMS --target "$GITHUB_SHA" --latest --title "Pipl Lab Android #$GITHUB_RUN_NUMBER" --notes "Android ARMv7 + ARM64. Тестовая сборка. Скачайте PiplLab.apk."
+          mkdir check
+          gh release download "$tag" -p PiplLab.apk -D check
+          cd check
+          sha256sum -c ../SHA256SUMS

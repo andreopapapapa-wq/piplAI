@@ -190,38 +190,56 @@ const BONES={
 	"lower":[-20,[" +o+ "," #oo+"," +o+ "," + o "," + o "," + o "," + o "," + o "," + o "," + o "," + o "," + o "," + o "," + o "," + o "," +o+ "," #o+ "," +o+ "," +oo+"," +o+ ","  ++ "]]
 }
 
-func draw_bones(center=Vector2.ZERO,radius=-1.0):
+func draw_bones(exposed={}):
 	var data=BONES[part]
-	var palette=["211717","663e2e","a36a44"] if charred else ["856853","b9a082","ead7ad"]
+	var palette=["211717","663e2e","a36a44"] if charred else ["867956","bfb389","e4ddbb"]
 	var rows=data[1]
 	for y in rows.size():
 		var row=rows[y]
 		var py=data[0]+y*2
-		if radius>0 and absf(py+1-center.y)>radius: continue
 		for x in row.length():
 			var index="+#o".find(row[x])
 			if index<0: continue
 			var px=x*2-row.length()
-			if radius>0 and Vector2(px+1,py+1).distance_to(center)>radius-1: continue
+			if not charred and not exposed.has(Vector2(px,py)): continue
 			rect(px,py,2,2,palette[index])
 	if charred and part=="shin":
 		rect(0,20,13,3,"67412e")
 		rect(9,21,6,2,"a36a44")
 
+# Use the bone grid for both tissue and exposed bone. Overlapping cuts share a mask.
 func draw_wounds():
-	for line in slashes:
-		draw_line(line[0],line[1],Color("86132a"),3.5)
-		draw_line(line[0],line[1],Color("3c0c17"),1.5)
-	for wound in wounds:
-		var deep=wound.depth>=0.76
-		var r=8 if deep else 2+int(wound.depth*4)
-		var limits={"torso":Vector2(12,34),"skull":Vector2(12,12),"thigh":Vector2(6,19),"shin":Vector2(6,18),"upper":Vector2(6,15),"lower":Vector2(6,12)}[part]
-		var p=wound.pos.clamp(-limits+Vector2(2,2),limits-Vector2(2,2))
-		for y in range(-r,r):
-			if absf(p.y+y+0.5)>limits.y: continue
-			var span=maxi(1,int(sqrt(r*r-y*y)))
-			var left=maxf(-limits.x,p.x-span)
-			var right=minf(limits.x,p.x+span)
-			rect(left,p.y+y,right-left,1,"831629")
-			if right-left>3: rect(left+1,p.y+y,right-left-2,1,"37141c")
-		if deep: draw_bones(p,r-1)
+	if wounds.is_empty() and slashes.is_empty(): return
+	var exposed={}
+	var bounds={"skull":16,"torso":35,"thigh":20,"shin":20,"upper":16,"lower":20}[part]
+	var width={"skull":16,"torso":13,"thigh":7,"shin":7,"upper":7,"lower":7}[part]
+	var data=BONES[part]
+	for y in range(data[0],bounds-1,2):
+		if y < -bounds: continue
+		var edge=width
+		if part=="skull":
+			if y>=10: edge=10
+			elif y>=6 or y< -12: edge=13
+		if part=="lower" and y>=12: edge=4
+		for x in range(-width,edge-1,2):
+			if x < -edge: continue
+			var cell=Vector2(x,y)
+			var p=cell+Vector2.ONE
+			var score=-6.0
+			var deep=false
+			for w in wounds:
+				var d=p-w.pos
+				var level=w.depth*9.5-Vector2(d.x,d.y*1.14).length()
+				score=maxf(score,level)
+				if w.depth>=0.72 and level>1.8: deep=true
+			for line in slashes:
+				var near=Geometry2D.get_closest_point_to_segment(p,line[0],line[1])
+				score=maxf(score,2.4-p.distance_to(near))
+			if score< -4: continue
+			score+=float(abs(x*17+y*23+x*y)%7)*0.22-0.65
+			var shade="79234933" if score< -2 else "8e193269"
+			if score>=0: shade="ad1021" if score<1.3 else "720616"
+			if score>3: shade="370b11"
+			rect(x,y,2,2,shade)
+			if deep: exposed[cell]=true
+	if not exposed.is_empty(): draw_bones(exposed)

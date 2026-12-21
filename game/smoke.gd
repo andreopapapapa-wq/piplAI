@@ -373,5 +373,25 @@ func test():
 	print("Bend and stand: ",bent20," ",injured20[0].lock_rotation)
 	ok=ok and bent20>0.15 and injured20[0].lock_rotation
 	lab.reset_room()
+	lab.select(1)
+	lab.doll(Vector2(500,110))
+	var bones21=lab.world.get_child(0).get_meta("segments")
+	var gap21=0.0
+	for tick21 in 190:
+		await physics_frame
+		await process_frame
+		for leg21 in [bones21[3],bones21[7]]:
+			gap21=maxf(gap21,leg21.to_global(leg21.anchor_b).distance_to(leg21.proximal.to_global(leg21.anchor_a)))
+	var calf21=bones21[3]
+	print("Knee gap: ",gap21," fracture: ",calf21.get_child(2).fractured)
+	ok=ok and gap21<1 and calf21.has_meta("pin") and calf21.get_child(2).fractured and not bones21[0].lock_rotation
+	lab.select(12)
+	lab.inject(calf21)
+	for tick21 in 220: await physics_frame
+	print("Recovered: ",bones21[0].lock_rotation)
+	ok=ok and not calf21.get_child(2).fractured and bones21[0].lock_rotation
+	lab.damage(bones21[9],30,null,"impact")
+	ok=ok and bones21[9].get_child(2).fractured and bones21[9].has_meta("pin")
+	lab.reset_room()
 	print("Smoke test: ",ok)
 	quit(0 if ok else 1)

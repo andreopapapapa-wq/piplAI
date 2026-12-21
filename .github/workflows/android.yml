@@ -25,7 +25,7 @@ jobs:
           # Each ephemeral signing key needs its own application ID.
           sed -i "s|^package/unique_name=.*|package/unique_name=\"com.piplai.lab.preview${GITHUB_RUN_ID}r${GITHUB_RUN_ATTEMPT}\"|" export_presets.cfg
           godot --headless --import
-          timeout 45 godot --headless --script smoke.gd | tee /tmp/test.log
+          timeout 75 godot --headless --script smoke.gd | tee /tmp/test.log
           grep -q 'Smoke test: true' /tmp/test.log
           godot --headless --verbose --export-debug Android ../PiplLab.apk
           unzip -tq ../PiplLab.apk

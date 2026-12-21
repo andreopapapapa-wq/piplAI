@@ -32,7 +32,7 @@ func update_pose(dt,parts,held):
 			p.angular_velocity=clampf(angle_difference(p.rotation,bend*angle)*8,-4,4)
 		return
 	for i in [0,1,2,3,6,7]:
-		if parts[i].get_meta("hp")<26 or (i>0 and not parts[i].has_meta("pin")): return
+		if parts[i].get_child(2).fractured or parts[i].get_meta("hp")<26 or (i>0 and not parts[i].has_meta("pin")): return
 	if not rising:
 		if not chest.grounded: return
 		delay-=dt
@@ -85,6 +85,6 @@ func update_pose(dt,parts,held):
 
 func connected_to_chest(piece,chest):
 	while piece!=chest:
-		if not piece.has_meta("pin"): return false
+		if not piece.has_meta("pin") or piece.get_child(2).fractured: return false
 		piece=piece.proximal
 	return true

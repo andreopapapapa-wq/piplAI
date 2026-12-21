@@ -144,6 +144,7 @@ func toggle_grip():
 		if piece.get_child(2).part!="lower" or piece.z_index<0: continue
 		if not piece.lock_rotation or piece.freeze or not piece.has_meta("pin"): continue
 		if not piece.proximal.has_meta("pin"): continue
+		if piece.get_child(2).fractured or piece.proximal.get_child(2).fractured: continue
 		var d=piece.position.distance_to(gun.position)
 		if d<distance:
 			distance=d
@@ -395,6 +396,7 @@ func _ready():
 	add_child(fx_player)
 	for x in [188,1292]: surface(Vector2(x,340),Vector2(24,700),"")
 	for y in [-12,686]: surface(Vector2(740,y),Vector2(1080,24),"")
+	for wall in walls: wall.set_meta("boundary",true)
 
 	mask.polygon=PackedVector2Array([Vector2(200,0),Vector2(1280,0),Vector2(1280,674),Vector2(200,674)])
 	mask.clip_children=CanvasItem.CLIP_CHILDREN_ONLY
@@ -575,6 +577,9 @@ func damage(b,amount,point=null,kind="cut"):
 	if skin.robot:
 		skin.modulate=Color("ae232b").lerp(Color.WHITE,hp/100.0)
 	elif amount>0:
+		if hp>0 and b.has_meta("pin") and skin.part in ["upper","lower","thigh","shin"]:
+			if (kind=="impact" and amount>=22) or (kind=="shot" and (amount>=55 or hp<=30)):
+				skin.fractured=true
 		skin.injure(b.position if point==null else point,amount,hp,kind)
 		if not b.freeze and not b.get_parent().has_meta("burning"):
 			wake(b)
@@ -739,18 +744,30 @@ func use_tool(p):
 func support_pose(actor,dt):
 	var pieces=actor.get_meta("segments")
 	actor.update_pose(dt,pieces,held)
+	if actor.has_meta("loose"):
+		for limb in pieces:
+			if limb.has_meta("pin"): limb.limit_joint()
 	# Parents precede children. A broken joint starts an independent island.
 	for piece in pieces:
 		piece.component=piece.proximal.component if piece.has_meta("pin") else piece
 		piece.lift=0.0
+		piece.shift_x=0.0
 		piece.grounded=false
 		piece.peak_speed=0.0
 		piece.component.lift=maxf(piece.component.lift,piece.floor_depth(674.0))
+		if piece.left_x<200: piece.component.shift_x=maxf(piece.component.shift_x,200-piece.left_x)
+		if piece.right_x>arena_width: piece.component.shift_x=minf(piece.component.shift_x,arena_width-piece.right_x)
 	for piece in pieces:
 		var depth=piece.component.lift
+		var shift=piece.component.shift_x
+		if absf(shift)>0.001:
+			piece.position.x+=shift
+			if piece.linear_velocity.x*shift<0: piece.linear_velocity.x=0
 		if depth<=0.001: continue
 		piece.position.y-=depth
 		if piece.bottom_y>=673.99 and piece.linear_velocity.y>0:
+			if piece.linear_velocity.y>=830 and piece.get_child(2).part=="shin":
+				damage.call_deferred(piece,int((piece.linear_velocity.y-610)*0.1),null,"impact")
 			piece.linear_velocity.y=0
 	for piece in pieces:
 		var base=piece.component

@@ -1,6 +1,7 @@
 extends Node2D
 
 var robot
+var fractured=false
 var part
 const INK="343846"
 const JOINT="596171"
@@ -45,6 +46,10 @@ func _draw():
 	if not robot:
 		human()
 		draw_wounds()
+		if fractured:
+			rect(-6,-6,12,12,"74355765")
+			rect(-7,-3,14,7,"54204072")
+			draw_polyline(PackedVector2Array([Vector2(-6,2),Vector2(-1,-2),Vector2(1,1),Vector2(6,-3)]),Color("e5cfae"),1.6)
 		return
 	match part:
 		"skull":
@@ -164,7 +169,7 @@ func injure(point,power,health,kind="cut"):
 			wounds.remove_at(i)
 			break
 	if wounds.size()>=6: wounds.pop_front()
-	var duration=0.0 if kind=="impact" and depth<0.5 else 0.6+depth*4.2
+	var duration=0.0 if kind=="impact" else 0.6+depth*4.2
 	wounds.append({"pos":p.round(),"depth":depth,"kind":kind,"left":duration,"next":0.0})
 	bleeding=maxf(bleeding,duration)
 	queue_redraw()
@@ -186,6 +191,7 @@ func bleed(dt,stains):
 		stains.emit(to_global(w.pos),axis*flow*220*pulse+Vector2(randf_range(-13,13),16))
 
 func heal():
+	fractured=false
 	wounds.clear()
 	slashes.clear()
 	bleeding=0
@@ -248,7 +254,7 @@ func draw_wounds():
 				var d=p-w.pos
 				var level=w.depth*9.5-Vector2(d.x,d.y*1.14).length()
 				if w.kind=="tear": level=9.0-Vector2(d.x*0.56,d.y*1.45).length()
-				elif w.kind=="impact" and w.depth<0.5: level=-0.4-d.length()*0.32
+				elif w.kind=="impact": level=-0.4-d.length()*0.32
 				elif w.kind=="shot": level=w.depth*8.5-Vector2(d.x*0.8,d.y*1.25).length()
 				score=maxf(score,level)
 				if w.depth>=0.72 and level>1.8: deep=true

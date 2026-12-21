@@ -34,7 +34,8 @@ func bind_joint(parent,point,minimum,maximum):
 	add_to_group("articulated")
 
 func limit_joint():
-	if resting or sleeping or lock_rotation or freeze or not has_meta("pin"): return
+	if resting or sleeping or freeze or not has_meta("pin"): return
+	if lock_rotation and get_child(2).part not in ["thigh","shin"]: return
 	var delta=angle_difference(proximal.rotation,rotation)
 	var bound=clampf(delta,lower,upper)
 	var relative=angular_velocity-proximal.angular_velocity
@@ -47,19 +48,28 @@ func limit_joint():
 	if correction.length_squared()>0.25:
 		if correction.length_squared()>4.0:
 			var hit=move_and_collide(correction,true,0.01)
-			if hit: correction=hit.get_travel()
+			if hit and not hit.get_collider().has_meta("boundary"): correction=hit.get_travel()
 		position+=correction
 
 # Project the assembled pose as a unit so correcting a knee cannot detach a foot.
 var colliders=[]
 var bottom_y=0.0
+var left_x=0.0
+var right_x=0.0
+var shift_x=0.0
 
 func floor_depth(floor_y):
 	var axis=transform
 	bottom_y=position.y
+	left_x=position.x
+	right_x=position.x
 	for box in colliders:
 		var half=box.shape.size*0.5
 		var extent=absf(axis.x.y)*half.x+absf(axis.y.y)*half.y
+		var radius=absf(axis.x.x)*half.x+absf(axis.y.x)*half.y
+		var center=(axis*box.position).x
+		left_x=minf(left_x,center-radius)
+		right_x=maxf(right_x,center+radius)
 		bottom_y=maxf(bottom_y,(axis*box.position).y+extent)
 	return bottom_y-floor_y
 

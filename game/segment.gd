@@ -34,8 +34,7 @@ func bind_joint(parent,point,minimum,maximum):
 	add_to_group("articulated")
 
 func limit_joint():
-	if resting or sleeping or freeze or not has_meta("pin"): return
-	if lock_rotation and get_child(2).part not in ["thigh","shin"]: return
+	if resting or sleeping or lock_rotation or freeze or not has_meta("pin"): return
 	var delta=angle_difference(proximal.rotation,rotation)
 	var bound=clampf(delta,lower,upper)
 	var relative=angular_velocity-proximal.angular_velocity
